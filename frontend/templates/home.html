@@ -1,4 +1,42 @@
-<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SISGECE · IFCE Maranguape</title><link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/sisgece-icone.svg', v=assets['img/sisgece-icone.svg']) }}">{% if not equipe %}<link rel="preload" as="image" href="{{ url_for('static', filename='img/ifce-logo.374f13b.png') }}" fetchpriority="high"><link rel="stylesheet" href="{{ url_for('static', filename='mascote.css', v=assets['mascote.css']) }}">{% endif %}<link rel="stylesheet" href="{{ url_for('static', filename='main.css', v=assets['main.css']) }}"><script defer src="{{ url_for('static', filename='shared.js', v=assets['shared.js']) }}"></script><script defer src="{{ url_for('static', filename=('staff.js' if equipe else 'public.js'), v=(assets['staff.js'] if equipe else assets['public.js'])) }}"></script>{% if not equipe %}<script defer src="{{ url_for('static', filename='mascote.js', v=assets['mascote.js']) }}"></script>{% endif %}</head><body><a class="skip" href="#principal">Ir ao conteúdo</a>
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+{% if equipe %}
+<title>Área do funcionário · SISGECE</title>
+<meta name="robots" content="noindex">
+{% else %}
+{% set title = 'SISGECE Maranguape | IFCE Campus Maranguape' %}
+{% set description = 'Solicite a entrada ou a saída de estudantes do IFCE Campus Maranguape pelo SISGECE. A coordenação do campus analisa os pedidos.' %}
+<title>{{ title }}</title>
+<meta name="description" content="{{ description }}">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="SISGECE">
+<meta property="og:locale" content="pt_BR">
+<meta property="og:title" content="{{ title }}">
+<meta property="og:description" content="{{ description }}">
+{% if canonical %}
+<link rel="canonical" href="{{ canonical }}">
+<meta property="og:url" content="{{ canonical }}">
+<meta property="og:image" content="{{ canonical.rstrip('/') ~ url_for('static', filename='img/ifce-logo.374f13b.png') }}">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="768">
+<meta property="og:image:height" content="765">
+<meta property="og:image:alt" content="Marca do Instituto Federal do Ceará">
+<script type="application/ld+json">{{ {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    'name': 'SISGECE',
+    'alternateName': 'SISGESE',
+    'url': canonical,
+    'inLanguage': 'pt-BR',
+    'description': description
+} | tojson }}</script>
+{% if google_site_verification %}
+<meta name="google-site-verification" content="{{ google_site_verification }}">
+{% endif %}
+{% else %}
+<meta name="robots" content="noindex">
+{% endif %}
+{% endif %}
+<link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/sisgece-icone.svg') }}">{% if not equipe %}<link rel="preload" as="image" href="{{ url_for('static', filename='img/ifce-logo.374f13b.png') }}" fetchpriority="high"><link rel="stylesheet" href="{{ url_for('static', filename='mascote.css', v=assets['mascote.css']) }}">{% endif %}<link rel="stylesheet" href="{{ url_for('static', filename='main.css', v=assets['main.css']) }}"><script defer src="{{ url_for('static', filename='shared.js', v=assets['shared.js']) }}"></script><script defer src="{{ url_for('static', filename=('staff.js' if equipe else 'public.js'), v=(assets['staff.js'] if equipe else assets['public.js'])) }}"></script>{% if not equipe %}<script defer src="{{ url_for('static', filename='mascote.js', v=assets['mascote.js']) }}"></script>{% endif %}</head><body><a class="skip" href="#principal">Ir ao conteúdo</a>
 <header><div class="mast"><a class="brand" href="/"><img class="brand-logo" src="{{ url_for('static', filename='img/sisgece.svg', v=assets['img/sisgece.svg']) }}" width="370" height="106" alt="SISGECE"><span>IFCE <small>Campus Maranguape</small></span></a>
 <nav aria-label="Navegação principal"><a href="/#solicitar">Solicitar</a><a class="staff-link" href="/equipe">Área do funcionário <span aria-hidden="true">↗</span></a></nav></div></header>
 <main id="principal"><p id="aviso" role="status" tabindex="-1"></p>
@@ -14,7 +52,7 @@
 <fieldset id="familia" disabled hidden>{{campo('cpf','CPF do responsável','text',14,'inputmode="numeric" autocomplete="off" spellcheck="false" placeholder="000.000.000-00" pattern="[0-9]{11}|[0-9]{3}\.[0-9]{3}\.[0-9]{3}\x2d[0-9]{2}"')}}<label>Grau de parentesco<select name="parentesco" required><option value="" disabled selected>Selecione o parentesco</option>{% for parentesco in ['Mãe','Pai','Avó','Avô','Irmã','Irmão','Tia','Tio','Responsável legal','Outro'] %}<option>{{parentesco}}</option>{% endfor %}</select></label></fieldset>
 {{campo('telefone','Telefone de contato do responsável (com DDD)','tel',25,'inputmode="tel" autocomplete="tel" placeholder="(85) 99999-9999"')}}<p class="whatsapp-notice">{% if whatsapp_auto_mode %}Ao enviar sua solicitação, o telefone informado receberá atualizações sobre o andamento pelo WhatsApp.{% else %}O telefone informado será usado para contato sobre a solicitação. O WhatsApp estará disponível conforme a configuração institucional.{% endif %}</p>
 <h3 class="form-title">Dados da movimentação</h3>{{campo('data','Data solicitada','date')}}{{campo('hora','Horário solicitado','time')}}
-<label>Justificativa<textarea name="justificativa" maxlength="2000" required></textarea></label><button id="enviar-pedido" type="submit">Enviar solicitação</button><p id="pedido-status" role="status" aria-live="polite" tabindex="-1"></p></form><div id="recibo" role="status" aria-live="polite" tabindex="-1"></div></section>
+<label>Justificativa<textarea name="justificativa" maxlength="2000" required></textarea></label><button id="enviar-pedido" type="submit">Enviar solicitação</button><p id="pedido-status" role="status" aria-live="polite" tabindex="-1" data-nosnippet></p></form><div id="recibo" role="status" aria-live="polite" tabindex="-1" data-nosnippet></div></section>
 </div>
 {% else %}
 <section id="entrada"><img class="login-symbol" src="{{ url_for('static', filename='img/sisgece-icone.svg', v=assets['img/sisgece-icone.svg']) }}" width="88" height="88" alt=""><h1>Acesso de funcionários</h1><p>Entre com sua conta institucional do SISGECE.</p><form id="login">{{campo('usuario','Usuário','text',64,'autocomplete="username" autocapitalize="none"')}}{{campo('senha','Senha','password',512)}}<button>Entrar</button></form></section>

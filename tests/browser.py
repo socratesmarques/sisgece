@@ -1,6 +1,7 @@
 """Smoke de navegador em uma instalação exclusiva de testes com LOCAL_HTTP=1."""
 
 import os
+import re
 import secrets
 from playwright.sync_api import sync_playwright, expect
 
@@ -35,9 +36,11 @@ def check_mascot(page):
 
     eye = mascot.locator("[data-robo-olho]").first
     resting = "translate(0.00 -4.00)"
-    expect(eye).to_have_attribute("transform", resting)
+    # A rolagem pode trazer o mascote para a área visível com o ponteiro já ativo.
+    page.mouse.move(10, 100)
+    expect(eye).to_have_attribute("transform", re.compile(r"^translate\(-"))
     page.mouse.move(page.viewport_size["width"] - 10, 100)
-    expect(eye).not_to_have_attribute("transform", resting)
+    expect(eye).to_have_attribute("transform", re.compile(r"^translate\((?!0\.00 )\d+\.\d{2} "))
 
     page.emulate_media(reduced_motion="reduce")
     expect(eye).to_have_attribute("transform", resting)
