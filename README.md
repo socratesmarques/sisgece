@@ -58,6 +58,10 @@ docker exec -it sisgece-app python backend/manage.py superuser
 
 Abra http://localhost:8004 no teste local ou o domínio HTTPS no servidor. Entre em Área do funcionário e crie as contas da coordenação, recepção e portaria. A desativação e as mudanças de perfil invalidam as sessões da conta. O sistema preserva a identificação de quem atuou.
 
+## Publicação e indexação no Google
+
+Consulte o [guia de SEO e Search Console](docs/SEO.md) para configurar a URL canônica, validar o sitemap e solicitar a indexação da página inicial.
+
 ## Atualização e migração
 
 Siga o [passo a passo de atualização do servidor](deploy/ATUALIZACAO.md) para atualizar com backup, validar a restauração, aplicar as migrações e preparar uma reversão.

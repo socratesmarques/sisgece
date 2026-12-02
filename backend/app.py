@@ -6,11 +6,13 @@ import secrets
 from datetime import date, datetime, time
 from functools import wraps
 from pathlib import Path
+from urllib.parse import urlsplit
+from xml.sax.saxutils import escape
 from zoneinfo import ZoneInfo
 
 import bcrypt
 import psycopg
-from flask import Flask, abort, g, jsonify, render_template, request
+from flask import Flask, Response, abort, g, jsonify, render_template, request
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from backend.notifications.webhooks import register as register_webhook
@@ -38,6 +40,30 @@ app = Flask(
     static_folder=ROOT / "frontend/static",
 )
 app.config["MAX_CONTENT_LENGTH"] = 16384
+
+
+def public_site_url(value):
+    # Aceita a origem HTTPS da publicação, inclusive quando usa uma porta própria.
+    origin = value.strip().lower().removesuffix("/")
+    if not re.fullmatch(r"https://[a-z0-9.-]+(?::[0-9]{1,5})?", origin):
+        return None
+    parsed = urlsplit(origin)
+    labels = parsed.hostname.split(".")
+    if len(labels) < 2 or not all(
+        re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label) for label in labels
+    ):
+        return None
+    try:
+        port = parsed.port
+    except ValueError:
+        return None
+    if port == 0:
+        return None
+    return origin + "/"
+
+
+app.config["PUBLIC_SITE_URL"] = public_site_url(os.getenv("SISGECE_PUBLIC_URL", ""))
+app.config["GOOGLE_SITE_VERIFICATION"] = os.getenv("SISGECE_GOOGLE_SITE_VERIFICATION", "").strip()
 LOCAL = os.getenv("LOCAL_HTTP") == "1"
 ROLES = ("coordenação", "recepção", "portaria", "superusuário")
 DUMMY = generate_password_hash(secrets.token_urlsafe())
@@ -80,6 +106,9 @@ def finish(response):
             "Content-Security-Policy": "default-src 'self'; img-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
         }
     )
+    public_resource = request.endpoint in {"public_home", "sitemap", "static"}
+    if not (public_resource and app.config["PUBLIC_SITE_URL"] and response.status_code in (200, 304)):
+        response.headers["X-Robots-Tag"] = "noindex"
     if not LOCAL:
         response.headers["Strict-Transport-Security"] = "max-age=31536000"
     return response
@@ -213,13 +242,47 @@ def event(action, sid=None, note=None):
 
 
 @app.get("/")
+def public_home():
+    return home(equipe=False, canonical=app.config["PUBLIC_SITE_URL"],
+                google_site_verification=app.config["GOOGLE_SITE_VERIFICATION"])
+
+
 @app.get("/equipe")
-def home():
-    return render_template("home.html", equipe=request.path == "/equipe",
+def staff_home():
+    return home(equipe=True)
+
+
+def home(equipe, **metadata):
+    return render_template("home.html", equipe=equipe,
                            whatsapp_consent_version=CONSENT_VERSION,
                            whatsapp_consent_text=CONSENT_TEXT,
                            assets=STATIC_ASSET_VERSIONS,
-                           whatsapp_auto_mode=automatic_notifications_enabled())
+                           whatsapp_auto_mode=automatic_notifications_enabled(),
+                           **metadata)
+
+
+@app.get("/robots.txt")
+def robots():
+    canonical = app.config["PUBLIC_SITE_URL"]
+    # Deixa rastreadores lerem o noindex sem divulgar rotas internas.
+    content = "User-agent: *\nAllow: /\n"
+    if canonical:
+        content += f"Sitemap: {canonical}sitemap.xml\n"
+    return Response(content, mimetype="text/plain")
+
+
+@app.get("/sitemap.xml")
+def sitemap():
+    canonical = app.config["PUBLIC_SITE_URL"]
+    if not canonical:
+        abort(404)
+    content = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        f"  <url><loc>{escape(canonical)}</loc></url>\n"
+        "</urlset>\n"
+    )
+    return Response(content, mimetype="application/xml")
 
 
 @app.get("/api/ready")
