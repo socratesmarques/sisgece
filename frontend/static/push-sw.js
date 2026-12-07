@@ -2,16 +2,17 @@
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", event => event.waitUntil(self.clients.claim()));
 self.addEventListener("push", event => {
-  let tag = "sisgece";
+  let tag = "sisgece", unread = 0;
   try {
     const data = event.data?.json();
+    if (Number.isSafeInteger(data?.unread) && data.unread > 0) unread = data.unread;
     if (/^sisgece-\d+$/.test(data?.tag)) tag = data.tag;
   } catch {}
-  event.waitUntil(self.registration.showNotification("SISGECE", {
+  event.waitUntil(Promise.all([self.registration.showNotification("SISGECE", {
     body: "Há uma nova atualização. Abra o aplicativo para consultar.",
     tag,
     icon: "/static/img/sisgece-icone.svg"
-  }));
+  }), unread && self.navigator.setAppBadge ? self.navigator.setAppBadge(unread).catch(() => {}) : Promise.resolve()]));
 });
 self.addEventListener("notificationclick", event => {
   event.notification.close();
