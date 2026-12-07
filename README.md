@@ -139,3 +139,7 @@ Esses documentos são uma fotografia datada; confirme a branch, o código e o se
 ## Mensagens automáticas personalizadas
 
 O superusuário pode editar a **mensagem completa**, incluindo cabeçalho, corpo e assinatura, pré-visualizar, pausar e restaurar os oito avisos enviados via Evolution em **Área do funcionário → Mensagens automáticas**. As alterações valem para novos eventos; notificações já na fila preservam o corpo anterior. O histórico fica no PostgreSQL. Consulte [Editor de mensagens](docs/EDITOR-MENSAGENS.md) para limites, permissões e implantação.
+
+## Notificações Web Push e PWA
+
+O SISGECE pode ser instalado na tela inicial. Quando habilitado pela instituição, permite inscrição voluntária por dispositivo, avisos de solicitações enviadas pelo navegador e comunicados gerais. A tela de bloqueio não expõe dados pessoais. O envio é independente do WhatsApp e exige worker próprio e chaves VAPID. Consulte [configuração e homologação](docs/WEB-PUSH.md).
