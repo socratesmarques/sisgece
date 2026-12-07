@@ -28,7 +28,11 @@ class StaticAssetsTests(unittest.TestCase):
                         self.assertIn(url, html)
                     else:
                         self.assertNotIn(f"/static/{name}", html)
-                self.assertEqual(len(re.findall(r'<script defer src=', html)), 3 if route == "/" else 2)
+                scripts = ["shared.js", expected]
+                if route == "/":
+                    scripts.extend(("mascote.js", "push.js"))
+                self.assertEqual(re.findall(r'<script defer src="([^"]+)"', html),
+                                 [f"/static/{name}?v={STATIC_ASSET_VERSIONS[name]}" for name in scripts])
 
     def test_only_matching_fingerprints_have_immutable_cache(self):
         for name, version in STATIC_ASSET_VERSIONS.items():
@@ -57,6 +61,9 @@ class StaticAssetsTests(unittest.TestCase):
         self.assertNotIn(b"loadMessageModels", public)
         self.assertNotIn(b"loadMessageModels", shared)
         self.assertIn(b"loadMessageModels", staff)
+        push = (static / "push.js").read_bytes()
+        self.assertNotIn(b"push/announcement", push)
+        self.assertIn(b"push/announcement", staff)
 
     def test_api_remains_uncached(self):
         self.assertEqual(self.client.get("/api/me").headers["Cache-Control"], "no-store")

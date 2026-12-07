@@ -15,6 +15,7 @@ import psycopg
 from flask import Flask, Response, abort, g, jsonify, render_template, request
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
+from backend import push
 from backend.notifications.webhooks import register as register_webhook
 from backend.notifications.outbox import enqueue
 from backend.notifications.message_editor import register as register_message_editor
@@ -31,7 +32,7 @@ STATIC_ASSET_VERSIONS = {
     name: hashlib.sha256((ROOT / "frontend/static" / name).read_bytes()).hexdigest()[:12]
     for name in (
         "main.css", "shared.js", "public.js", "staff.js", "snow.js", "mascote.css", "mascote.js",
-        "img/sisgece.svg", "img/sisgece-icone.svg",
+        "img/sisgece.svg", "img/sisgece-icone.svg", "push.js",
     )
 }
 app = Flask(
@@ -392,8 +393,10 @@ def submit():
         subscribe(db(), sid, request.json)
     except ValueError as error:
         abort(400, str(error))
+    push.bind_request(db(), sid)
     event_id = event(movement+" · envio por " + data["origem"], sid)
     enqueue(db(), sid, event_id, "cadastro")
+    push.enqueue(db(), sid, event_id, "cadastro")
     return {"ok": True}, 201
 
 
@@ -579,6 +582,7 @@ def act(sid):
         abort(409, "Ação incompatível com a situação atual.")
     event_id = event(action, sid, note)
     enqueue(db(), sid, event_id, action)
+    push.enqueue(db(), sid, event_id, action)
     return {"ok": True}
 
 
@@ -591,6 +595,8 @@ def delete_request(sid):
     if row["excluida_em"] is None:
         query("UPDATE solicitacoes SET excluida_em=clock_timestamp() WHERE id=%s", (sid,))
         revoke(db(), sid)
+        query("DELETE FROM push_avisos WHERE solicitacao=%s", (sid,))
+        query("DELETE FROM push_pedidos WHERE solicitacao=%s", (sid,))
         event("Solicitação excluída", sid)
     return {"ok": True}
 
@@ -703,3 +709,6 @@ register_webhook(app, db)
 
 
 register_message_editor(app, db, staff, event)
+
+
+push.register(app, db, staff, limit, event)
