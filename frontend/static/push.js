@@ -63,6 +63,7 @@
     if (await Notification.requestPermission() !== "granted") {
       throw Error("Permissão não concedida. Verifique os ajustes do dispositivo.");
     }
+    await navigator.serviceWorker.register("/sw.js");
     const reg = await navigator.serviceWorker.ready;
     let sub = await reg.pushManager.getSubscription();
     if (!sub) sub = await reg.pushManager.subscribe({
