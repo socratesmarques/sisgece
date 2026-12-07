@@ -128,7 +128,9 @@ with sync_playwright() as pw:
         check_mascot(page)
         check_snow_toggle(page)
         scripts = page.locator("script[src]").evaluate_all("nodes => nodes.map(el => new URL(el.src).pathname)")
-        assert scripts == ["/static/shared.js", "/static/public.js", "/static/mascote.js"], scripts
+        assert scripts == ["/static/shared.js", "/static/public.js", "/static/mascote.js", "/static/push.js"], scripts
+        expect(page.locator("#notificacoes")).to_be_visible()
+        expect(page.locator("#push-enable")).to_be_hidden()
         # Hero logo must decode successfully on desktop and mobile without third-party requests.
         logo = page.locator(".ifce-identity img")
         expect(logo).to_be_visible()
