@@ -26,7 +26,7 @@ def deliver(row):
             response = webpush(
                 subscription_info={"endpoint": row["endpoint"], "keys": {
                     "p256dh": row["p256dh"], "auth": row["auth"]}},
-                data=json.dumps({"tag": "sisgece-" + str(row["id"])}),
+                data=json.dumps({"tag": "sisgece-" + str(row["id"]), "unread": row["unread"]}),
                 vapid_private_key=os.environ["SISGECE_VAPID_PRIVATE_KEY"],
                 vapid_claims={"sub": os.environ["SISGECE_VAPID_SUBJECT"]},
                 ttl=3600, timeout=8, requests_session=session)
@@ -43,7 +43,8 @@ def process_one(conn):
     conn.execute("""UPDATE push_avisos SET estado='failed'
         WHERE estado='pending' AND criado_em<now()-interval '1 day'""")
     # Lock device first; prevents concurrent revocation or other sends for it.
-    row = conn.execute("""SELECT a.id,a.dispositivo,a.tentativas,d.endpoint,d.p256dh,d.auth
+    row = conn.execute("""SELECT a.id,a.dispositivo,a.tentativas,d.endpoint,d.p256dh,d.auth,
+        (SELECT count(*) FROM push_avisos u WHERE u.dispositivo=d.id AND NOT u.lido) AS unread
         FROM push_avisos a JOIN push_dispositivos d ON d.id=a.dispositivo
         WHERE a.estado='pending' AND a.proxima_tentativa<=now() AND d.expira_em>now()
         ORDER BY a.id LIMIT 1 FOR UPDATE OF d,a SKIP LOCKED""").fetchone()
