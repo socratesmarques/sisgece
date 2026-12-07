@@ -9,6 +9,21 @@ if ($("login")) {
       location.reload();
     });
   bind("filtro", () => list());
+  const announcement = $("push-announcement");
+  if (announcement) announcement.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (user?.perfil !== "superusuário" || !window.confirm("Enviar comunicado geral aos dispositivos inscritos?")) return;
+    const submit = announcement.querySelector("button");
+    const feedback = $("push-announcement-status");
+    submit.disabled = true;
+    try {
+      await api("push/announcement", {message: announcement.elements.message.value}, confirmsWrite);
+      announcement.reset();
+      feedback.textContent = "Comunicado colocado na fila de envio.";
+    } catch (error) {
+      feedback.textContent = error.message;
+    } finally { submit.disabled = false; }
+  });
   const sections = {pedidos:"area-pedidos",historico:"historico-pedidos",equipe:"admin",mensagens:"mensagens-painel"};
   // A navegação não deve bloquear enquanto uma busca de outra aba termina.
   for (const area of Object.keys(sections)) {
