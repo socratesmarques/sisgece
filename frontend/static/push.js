@@ -5,6 +5,21 @@
   if (window.isSecureContext && "serviceWorker" in navigator) {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   }
+  const announcement = document.getElementById("push-announcement");
+  if (announcement) announcement.addEventListener("submit", async event => {
+    event.preventDefault();
+    if (!window.confirm("Enviar comunicado geral aos dispositivos inscritos?")) return;
+    const submit = announcement.querySelector("button");
+    const feedback = document.getElementById("push-announcement-status");
+    submit.disabled = true;
+    try {
+      await api("push/announcement", {message: announcement.elements.message.value}, confirmsWrite);
+      announcement.reset();
+      feedback.textContent = "Comunicado colocado na fila de envio.";
+    } catch (error) {
+      feedback.textContent = error.message;
+    } finally { submit.disabled = false; }
+  });
   if (!section) return;
   const status = document.getElementById("push-status");
   const activate = document.getElementById("push-enable");
