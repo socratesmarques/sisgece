@@ -27,7 +27,6 @@ if ($("pedido")) {
     $("recibo").textContent = "";
     try {
       await api("solicitar", body, confirmsWrite);
-      window.dispatchEvent(new Event("sisgece:submitted"));
       $("recibo").textContent =
         "Solicitação enviada com sucesso! O pedido será analisado pela coordenação." +
         (form.dataset.whatsappAuto === "true"
