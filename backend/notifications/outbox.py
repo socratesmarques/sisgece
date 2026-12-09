@@ -6,7 +6,7 @@ mensagem terá placeholder, URL local ou endereço inventado.
 import os
 import re
 
-HEADER = '*SISGECE | IFCE Campus Maranguape*'
+HEADER = '*SISGESE | IFCE Campus Maranguape*'
 FOOTER = 'Esta é uma mensagem automática. Não é necessário responder.'
 
 TEMPLATES = {

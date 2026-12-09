@@ -20,8 +20,10 @@ class Seo(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertNotIn("X-Robots-Tag", response.headers)
         html = response.get_data(as_text=True)
-        title = "SISGECE Maranguape | IFCE Campus Maranguape"
+        title = "SISGESE Maranguape | IFCE Campus Maranguape"
         self.assertIn(f"<title>{title}</title>", html)
+        self.assertIn('alt="SISGESE"', html)
+        self.assertIn('<meta property="og:site_name" content="SISGESE">', html)
         self.assertIn('<meta name="description" content="Solicite a entrada ou a saída', html)
         self.assertIn(f'<link rel="canonical" href="{ORIGIN}/">', html)
         self.assertIn(f'<meta property="og:title" content="{title}">', html)
@@ -35,8 +37,8 @@ class Seo(unittest.TestCase):
         structured = json.loads(re.search(r'<script type="application/ld\+json">(.*?)</script>', html, re.S)[1])
         self.assertEqual(structured["@type"], "WebSite")
         self.assertEqual(structured["url"], ORIGIN + "/")
-        self.assertEqual(structured["name"], "SISGECE")
-        self.assertEqual(structured["alternateName"], "SISGESE")
+        self.assertEqual(structured["name"], "SISGESE")
+        self.assertEqual(structured["alternateName"], "Sistema de Gerenciamento de Entrada e Saída de Estudantes")
 
     def test_only_homepage_in_discovery_files(self):
         robots = self.client.get("/robots.txt")
@@ -53,6 +55,8 @@ class Seo(unittest.TestCase):
         self.assertIn('name="google-site-verification" content="valor-de-teste"', self.client.get("/").text)
         staff = self.client.get("/equipe")
         self.assertEqual(staff.headers["X-Robots-Tag"], "noindex")
+        self.assertIn("<title>Área do funcionário · SISGESE</title>", staff.text)
+        self.assertIn('alt="SISGESE"', staff.text)
         self.assertIn('<meta name="robots" content="noindex">', staff.text)
         for metadata in ("canonical", "og:url", "application/ld+json", "google-site-verification"):
             self.assertNotIn(metadata, staff.text)
