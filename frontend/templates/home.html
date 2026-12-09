@@ -1,14 +1,14 @@
 <!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 {% if equipe %}
-<title>Área do funcionário · SISGECE</title>
+<title>Área do funcionário · SISGESE</title>
 <meta name="robots" content="noindex">
 {% else %}
-{% set title = 'SISGECE Maranguape | IFCE Campus Maranguape' %}
-{% set description = 'Solicite a entrada ou a saída de estudantes do IFCE Campus Maranguape pelo SISGECE. A coordenação do campus analisa os pedidos.' %}
+{% set title = 'SISGESE Maranguape | IFCE Campus Maranguape' %}
+{% set description = 'Solicite a entrada ou a saída de estudantes do IFCE Campus Maranguape pelo SISGESE. A coordenação do campus analisa os pedidos.' %}
 <title>{{ title }}</title>
 <meta name="description" content="{{ description }}">
 <meta property="og:type" content="website">
-<meta property="og:site_name" content="SISGECE">
+<meta property="og:site_name" content="SISGESE">
 <meta property="og:locale" content="pt_BR">
 <meta property="og:title" content="{{ title }}">
 <meta property="og:description" content="{{ description }}">
@@ -23,8 +23,8 @@
 <script type="application/ld+json">{{ {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
-    'name': 'SISGECE',
-    'alternateName': 'SISGESE',
+    'name': 'SISGESE',
+    'alternateName': 'Sistema de Gerenciamento de Entrada e Saída de Estudantes',
     'url': canonical,
     'inLanguage': 'pt-BR',
     'description': description
@@ -37,7 +37,7 @@
 {% endif %}
 {% endif %}
 <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='img/sisgece-icone.svg') }}">{% if not equipe %}<link rel="preload" as="image" href="{{ url_for('static', filename='img/ifce-logo.374f13b.png') }}" fetchpriority="high"><link rel="stylesheet" href="{{ url_for('static', filename='mascote.css', v=assets['mascote.css']) }}">{% endif %}<link rel="stylesheet" href="{{ url_for('static', filename='main.css', v=assets['main.css']) }}"><script defer src="{{ url_for('static', filename='shared.js', v=assets['shared.js']) }}"></script><script defer src="{{ url_for('static', filename=('staff.js' if equipe else 'public.js'), v=(assets['staff.js'] if equipe else assets['public.js'])) }}"></script>{% if not equipe %}<script defer src="{{ url_for('static', filename='mascote.js', v=assets['mascote.js']) }}"></script>{% endif %}<meta name="theme-color" content="#23633b">{% if equipe %}<link rel="manifest" href="{{ url_for('static', filename='manifest.webmanifest') }}"><script defer src="{{ url_for('static', filename='push.js', v=assets['push.js']) }}"></script>{% endif %}</head><body><a class="skip" href="#principal">Ir ao conteúdo</a>
-<header><div class="mast"><a class="brand" href="/"><img class="brand-logo" src="{{ url_for('static', filename='img/sisgece.svg', v=assets['img/sisgece.svg']) }}" width="370" height="106" alt="SISGECE"><span>IFCE <small>Campus Maranguape</small></span></a>
+<header><div class="mast"><a class="brand" href="/"><img class="brand-logo" src="{{ url_for('static', filename='img/sisgece.svg', v=assets['img/sisgece.svg']) }}" width="370" height="106" alt="SISGESE"><span>IFCE <small>Campus Maranguape</small></span></a>
 <nav aria-label="Navegação principal"><a href="/#solicitar">Solicitar</a><a class="staff-link" href="/equipe">Área do funcionário <span aria-hidden="true">↗</span></a></nav></div></header>
 <main id="principal"><p id="aviso" role="status" tabindex="-1"></p>
 {% macro campo(nome,label,tipo='text',max=200,extra='') %}<label>{{label}}<input name="{{nome}}" type="{{tipo}}" maxlength="{{max}}" required {{extra|safe}}></label>{% endmacro %}
@@ -55,7 +55,7 @@
 <label>Justificativa<textarea name="justificativa" maxlength="2000" required></textarea></label><button id="enviar-pedido" type="submit">Enviar solicitação</button><p id="pedido-status" role="status" aria-live="polite" tabindex="-1" data-nosnippet></p></form><div id="recibo" role="status" aria-live="polite" tabindex="-1" data-nosnippet></div></section>
 </div>
 {% else %}
-<section id="entrada"><img class="login-symbol" src="{{ url_for('static', filename='img/sisgece-icone.svg', v=assets['img/sisgece-icone.svg']) }}" width="88" height="88" alt=""><h1>Acesso de funcionários</h1><p>Entre com sua conta institucional do SISGECE.</p><form id="login">{{campo('usuario','Usuário','text',64,'autocomplete="username" autocapitalize="none"')}}{{campo('senha','Senha','password',512)}}<button>Entrar</button></form></section>
+<section id="entrada"><img class="login-symbol" src="{{ url_for('static', filename='img/sisgece-icone.svg', v=assets['img/sisgece-icone.svg']) }}" width="88" height="88" alt=""><h1>Acesso de funcionários</h1><p>Entre com sua conta institucional do SISGESE.</p><form id="login">{{campo('usuario','Usuário','text',64,'autocomplete="username" autocapitalize="none"')}}{{campo('senha','Senha','password',512)}}<button>Entrar</button></form></section>
 <div id="painel" hidden><div class="workspace"><div><p id="perfil"></p><h1>Área da equipe</h1></div><button id="sair">Sair</button></div><nav id="areas" class="areas" aria-label="Seções da equipe" hidden><button id="ver-pedidos" aria-pressed="true">Solicitações</button><button id="ver-historico" aria-pressed="false">Histórico</button><button id="ver-notificacoes" aria-pressed="false"><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg> Notificações <span id="push-count" class="push-count" hidden>0</span></button><button hidden id="ver-equipe" aria-pressed="false">Funcionários</button><button hidden id="ver-mensagens" aria-pressed="false">Mensagens automáticas</button></nav><section id="notificacoes" hidden aria-labelledby="push-heading"><h2 id="push-heading">Notificações da equipe</h2><p>Os avisos da sua função aparecem aqui. Ative o Web Push somente em dispositivo de uso individual. No iPhone, abra o painel instalado na Tela de Início.</p><p id="push-status" role="status">Verificando disponibilidade…</p><div class="push-actions"><button type="button" id="push-enable" hidden>Ativar notificações</button> <button type="button" id="push-disable" hidden>Desativar neste dispositivo</button> <button type="button" id="push-test" hidden>Testar neste dispositivo</button> <button type="button" id="push-read" hidden>Marcar todas como lidas</button></div><p id="push-delivery" role="status"></p><ul id="push-list" class="push-list"></ul></section><div id="area-pedidos"><section><h2>Solicitações</h2><form id="filtro"><label>Protocolo, matrícula ou nome<input name="q"></label><label>Data solicitada<input type="date" name="data"></label><label>Situação<select name="status"><option value="">Todas</option><option>RECEBIDA</option><option>PENDENTE</option><option>APROVADA</option><option>REPROVADA</option></select></label><button>Buscar solicitações</button></form><div id="lista"></div></section><section id="detalhe" hidden></section>
 <dialog id="excluir-pedido" aria-labelledby="titulo-exclusao" aria-describedby="pedido-a-excluir efeito-exclusao">
   <h2 id="titulo-exclusao">Excluir solicitação?</h2>
@@ -68,7 +68,7 @@
   </form>
 </dialog>
 </div><section id="historico-pedidos" hidden><h2>Histórico de solicitações</h2><p>Ações em ordem de registro, no horário de Fortaleza.</p><form id="buscar-historico"><label>Protocolo, matrícula ou nome<input name="q" type="search"></label><button>Buscar no histórico</button></form><div id="eventos-pedidos"></div></section><section id="admin" hidden>
-<div class="directory-head"><div><h2>Funcionários</h2><p>Gerencie quem pode acessar o SISGECE.</p></div><button id="adicionar">Adicionar funcionário</button></div>
+<div class="directory-head"><div><h2>Funcionários</h2><p>Gerencie quem pode acessar o SISGESE.</p></div><button id="adicionar">Adicionar funcionário</button></div>
 <form id="buscar-equipe"><label>Buscar por nome ou usuário<input type="search" name="q"></label><button>Buscar</button></form>
 <div id="contas"></div>
 <details class="audit-box"><summary>Histórico de alterações</summary><form id="filtro-contas"><label>Funcionário ou ação<input name="q"></label><button>Filtrar histórico</button></form><div id="audit"></div></details>
@@ -135,7 +135,7 @@
           </label></div>
         </div>
         <div class="message-phone">
-          <div class="message-phone-top"><span class="message-phone-avatar">S</span><span><strong>SISGECE</strong><small>WhatsApp · exemplo</small></span></div>
+          <div class="message-phone-top"><span class="message-phone-avatar">S</span><span><strong>SISGESE</strong><small>WhatsApp · exemplo</small></span></div>
           <div class="message-phone-chat"><div id="mensagens-previsao" class="message-chat-bubble">Selecione um evento para visualizar.</div></div>
         </div>
         <small id="mensagens-previsao-estado" class="message-preview-help" aria-live="polite"></small>

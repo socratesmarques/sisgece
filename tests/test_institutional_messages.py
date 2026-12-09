@@ -13,11 +13,11 @@ class InstitutionalMessages(unittest.TestCase):
             for action in TEMPLATES:
                 with self.subTest(action=action):
                     text = message_text(action)
-                    self.assertIn('SISGECE | IFCE Campus Maranguape', text)
+                    self.assertIn('SISGESE | IFCE Campus Maranguape', text)
                     self.assertIn('mensagem automática', text)
                     self.assertNotIn('Para acompanhar o andamento', text)
-                    self.assertNotIn('portal oficial do SISGECE', text)
-                    self.assertNotIn('[LINK DO SISGECE]', text)
+                    self.assertNotIn('portal oficial do SISGESE', text)
+                    self.assertNotIn('[LINK DO SISGESE]', text)
                     self.assertNotIn('localhost', text)
                     self.assertNotIn('CPF', text)
                     self.assertNotIn('matrícula', text)

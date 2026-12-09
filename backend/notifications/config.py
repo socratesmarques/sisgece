@@ -4,7 +4,7 @@ import os
 CONSENT_VERSION = '2026-11-17-v2'
 LAB_AUTO_VERSION = '2026-11-17-lab-auto'
 AUTO_CONTACT_VERSION = '2026-11-17-auto-contact'
-CONSENT_TEXT = ('Autorizo o SISGECE a enviar pelo WhatsApp avisos sobre esta solicitação '
+CONSENT_TEXT = ('Autorizo o SISGESE a enviar pelo WhatsApp avisos sobre esta solicitação '
                 'ao telefone informado.')
 
 

@@ -65,7 +65,7 @@ class EvolutionTransport(unittest.TestCase):
         self.assertEqual(request.get_method(), 'POST')
         body = json.loads(request.data)
         self.assertEqual(body['number'], '5585987654321')
-        self.assertIn('SISGECE', body['text'])
+        self.assertIn('SISGESE', body['text'])
         self.assertNotIn('aluno', body)
         self.assertNotIn('codigo', body)
         self.assertNotIn('apikey', body)

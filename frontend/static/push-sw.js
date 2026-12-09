@@ -8,7 +8,7 @@ self.addEventListener("push", event => {
     if (Number.isSafeInteger(data?.unread) && data.unread > 0) unread = data.unread;
     if (/^sisgece-\d+$/.test(data?.tag)) tag = data.tag;
   } catch {}
-  event.waitUntil(Promise.all([self.registration.showNotification("SISGECE", {
+  event.waitUntil(Promise.all([self.registration.showNotification("SISGESE", {
     body: "Há uma nova atualização. Abra o painel da equipe para consultar.",
     tag,
     icon: "/static/img/sisgece-icone.svg"
