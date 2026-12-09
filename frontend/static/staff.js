@@ -6,6 +6,11 @@ if ($("login")) {
   $("sair").onclick = () =>
     run(async () => {
       await api("logout", {}, confirmsWrite);
+      try {
+        const registration = await navigator.serviceWorker?.getRegistration();
+        const subscription = await registration?.pushManager.getSubscription();
+        if (subscription) await subscription.unsubscribe();
+      } catch {}
       location.reload();
     });
   bind("filtro", () => list());
@@ -24,7 +29,7 @@ if ($("login")) {
       feedback.textContent = error.message;
     } finally { submit.disabled = false; }
   });
-  const sections = {pedidos:"area-pedidos",historico:"historico-pedidos",equipe:"admin",mensagens:"mensagens-painel"};
+  const sections = {pedidos:"area-pedidos",historico:"historico-pedidos",equipe:"admin",mensagens:"mensagens-painel",notificacoes:"notificacoes"};
   // A navegação não deve bloquear enquanto uma busca de outra aba termina.
   for (const area of Object.keys(sections)) {
     $("ver-"+area).onclick = async () => {
@@ -39,6 +44,7 @@ if ($("login")) {
         if (area === "equipe") await accounts();
         if (area === "historico") await requestHistory();
         if (area === "mensagens") await loadMessageModels();
+        if (area === "notificacoes") window.dispatchEvent(new Event("sisgece:push-open"));
       } catch (error) {
         $("aviso").textContent = error.message || "Não foi possível carregar a seção.";
         $("aviso").focus();
@@ -95,6 +101,8 @@ if ($("login")) {
     $("areas").hidden = false;
     $("ver-equipe").hidden = user.perfil !== "superusuário";
     $("ver-mensagens").hidden = user.perfil !== "superusuário";
+    window.dispatchEvent(new Event("sisgece:staff-ready"));
+    if (location.hash === "#notificacoes") $("ver-notificacoes").click();
     await list();
   });
 }

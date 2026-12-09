@@ -142,4 +142,4 @@ O superusuário pode editar a **mensagem completa**, incluindo cabeçalho, corpo
 
 ## Notificações Web Push e PWA
 
-O SISGECE pode ser instalado na tela inicial. Quando habilitado pela instituição, permite inscrição voluntária por dispositivo, avisos de solicitações enviadas pelo navegador e comunicados gerais. A tela de bloqueio não expõe dados pessoais. O envio é independente do WhatsApp e exige worker próprio e chaves VAPID. Consulte [configuração e homologação](docs/WEB-PUSH.md).
+O painel da equipe do SISGECE pode ser instalado na tela inicial. A central de avisos é exclusiva das contas administrativas e os destinatários são definidos pelo perfil. Funcionários podem ativar o Web Push em dispositivos individuais; alunos e responsáveis não precisam instalar nem autorizar notificações. A tela de bloqueio não expõe dados pessoais. O envio é independente do WhatsApp e exige worker próprio e chaves VAPID. Consulte [configuração e homologação](docs/WEB-PUSH.md).

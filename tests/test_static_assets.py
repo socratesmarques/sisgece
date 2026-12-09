@@ -30,7 +30,11 @@ class StaticAssetsTests(unittest.TestCase):
                         self.assertNotIn(f"/static/{name}", html)
                 scripts = ["shared.js", expected]
                 if route == "/":
-                    scripts.extend(("mascote.js", "push.js"))
+                    scripts.append("mascote.js")
+                    self.assertNotIn('id="notificacoes"', html)
+                else:
+                    scripts.append("push.js")
+                    self.assertIn('id="notificacoes"', html)
                 self.assertEqual(re.findall(r'<script defer src="([^"]+)"', html),
                                  [f"/static/{name}?v={STATIC_ASSET_VERSIONS[name]}" for name in scripts])
 
@@ -63,6 +67,8 @@ class StaticAssetsTests(unittest.TestCase):
         self.assertIn(b"loadMessageModels", staff)
         push = (static / "push.js").read_bytes()
         self.assertNotIn(b"push/announcement", push)
+        self.assertNotIn(b"push/subscribe", public)
+        self.assertNotIn(b"push/subscribe", shared)
         self.assertIn(b"push/announcement", staff)
 
     def test_api_remains_uncached(self):

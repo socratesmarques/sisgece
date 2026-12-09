@@ -63,59 +63,121 @@ class PushFlowTests(unittest.TestCase):
     def post(client, path, body):
         return client.post("/api/" + path, json=body, headers={"X-SISGECE": "1"})
 
-    def test_consent_isolation_event_queue_and_revocation(self):
+    def test_staff_only_routing_and_revocation(self):
         import psycopg
         from psycopg.rows import dict_row
         from cryptography.hazmat.primitives.asymmetric import ec
         from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-        from backend.app import app
+        from backend.app import app, ROLES
         from backend.push_worker import process_one
         from werkzeug.security import generate_password_hash
 
-        owner, other, staff = (app.test_client() for _ in range(3))
-        self.assertFalse(owner.get("/api/push/inbox").json["active"])
-        self.assertEqual(self.post(owner, "push/announcement", {"message": "Teste"}).status_code, 401)
-        public = ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(
-            Encoding.X962, PublicFormat.UncompressedPoint)
-        encode = lambda raw: base64.urlsafe_b64encode(raw).decode().rstrip("=")
-        subscription = {"subscription": {
-            "endpoint": "https://fcm.googleapis.com/fcm/send/test-push",
-            "keys": {"p256dh": encode(public), "auth": encode(bytes(16))},
-        }}
-        self.assertEqual(self.post(owner, "push/subscribe", subscription).status_code, 200)
-        self.assertEqual(self.post(other, "push/subscribe", subscription).status_code, 409)
-        self.assertFalse(other.get("/api/push/inbox").json["active"])
-        body = dict(tipo="Saída", origem="Aluno", aluno="Estudante fictício",
-                    matricula="PUSH-TEST", responsavel="Fictício", telefone="85987654321",
-                    data="2030-01-01", hora="12:00", justificativa="Teste")
-        self.assertEqual(self.post(owner, "solicitar", body).status_code, 201)
-        self.assertEqual(owner.get("/api/push/inbox").json["unread"], 1)
-        self.assertEqual(other.get("/api/push/inbox").json["items"], [])
-
+        public = app.test_client()
+        clients = {role: app.test_client() for role in ROLES}
+        with psycopg.connect() as conn:
+            for i, role in enumerate(ROLES):
+                conn.execute("""INSERT INTO administradores(nome,usuario,senha_hash,perfil)
+                    VALUES (%s,%s,%s,%s)""", (role, f"push-{i}", generate_password_hash("senha-ficticia"), role))
+        for i, role in enumerate(ROLES):
+            self.assertEqual(self.post(clients[role], "login", {
+                "usuario": f"push-{i}", "senha": "senha-ficticia"}).status_code, 200)
+        for path in ("push/inbox", "push/config"):
+            self.assertEqual(public.get("/api/" + path).status_code, 401)
+        for path in ("subscribe", "unsubscribe", "read", "test", "announcement"):
+            self.assertEqual(self.post(public, "push/" + path, {}).status_code, 401)
+        def sub(i):
+            key = ec.generate_private_key(ec.SECP256R1()).public_key().public_bytes(
+                Encoding.X962, PublicFormat.UncompressedPoint)
+            encode = lambda raw: base64.urlsafe_b64encode(raw).decode().rstrip("=")
+            return {"subscription": {
+                "endpoint": f"https://fcm.googleapis.com/fcm/send/test-{i}",
+                "keys": {"p256dh": encode(key), "auth": encode(bytes(16))}}}
+        subscriptions = {role: sub(i) for i, role in enumerate(ROLES)}
+        coord = clients["coordenação"]
+        reception = clients["recepção"]
+        gate = clients["portaria"]
+        admin = clients["superusuário"]
+        self.assertEqual(self.post(coord, "push/subscribe", subscriptions["coordenação"]).status_code, 200)
+        self.assertEqual(self.post(reception, "push/subscribe", subscriptions["coordenação"]).status_code, 409)
+        for role in ("recepção", "portaria"):
+            self.assertEqual(self.post(clients[role], "push/subscribe", subscriptions[role]).status_code, 200)
+        def unread(client):
+            return client.get("/api/push/inbox").json["unread"]
+        def request_body(kind, matricula):
+            return dict(tipo=kind, origem="Aluno", aluno="Estudante fictício",
+                        matricula=matricula, responsavel="Fictício", telefone="85987654321",
+                        data="2030-01-01", hora="12:00", justificativa="Teste")
+        self.assertEqual(self.post(public, "solicitar", request_body("Saída", "PUSH-TEST")).status_code, 201)
+        self.assertEqual([unread(c) for c in (coord, admin, reception, gate)], [1, 1, 0, 0])
+        self.assertFalse(admin.get("/api/push/inbox").json["active"])
         with psycopg.connect() as conn:
             sid = conn.execute("SELECT id FROM solicitacoes").fetchone()[0]
-            conn.execute("""INSERT INTO administradores(nome,usuario,senha_hash,perfil)
-                VALUES ('Coordenação','push-test',%s,'coordenação')""",
-                (generate_password_hash("senha-ficticia"),))
-        self.assertEqual(self.post(staff, "login", {"usuario": "push-test", "senha": "senha-ficticia"}).status_code, 200)
-        self.assertEqual(self.post(staff, "push/announcement", {"message": "Teste"}).status_code, 403)
-        self.assertEqual(self.post(staff, f"pedidos/{sid}", {"acao": "aprovar"}).status_code, 200)
-        inbox = owner.get("/api/push/inbox").json
-        self.assertEqual(inbox["unread"], 2)
-        self.assertNotIn("PUSH-TEST", str(inbox))
-        self.assertNotIn("Estudante fictício", str(inbox))
-
+            self.assertEqual(conn.execute("SELECT count(*) FROM push_avisos").fetchone()[0], 1)
+        self.assertEqual(self.post(coord, f"pedidos/{sid}", {"acao": "aprovar"}).status_code, 200)
+        self.assertEqual([unread(c) for c in (coord, admin, reception, gate)], [2, 2, 1, 0])
+        self.assertEqual(self.post(reception, f"pedidos/{sid}", {"acao": "recepção"}).status_code, 200)
+        self.assertEqual(unread(gate), 1)
+        self.assertEqual(self.post(gate, f"pedidos/{sid}", {"acao": "portaria"}).status_code, 200)
+        self.assertEqual(unread(gate), 1)
+        self.assertEqual(self.post(public, "solicitar", request_body("Entrada", "PUSH-ENTRY")).status_code, 201)
+        with psycopg.connect() as conn:
+            entry = conn.execute("SELECT max(id) FROM solicitacoes").fetchone()[0]
+        self.assertEqual(self.post(coord, f"pedidos/{entry}", {"acao": "aprovar"}).status_code, 200)
+        self.assertEqual(self.post(reception, f"pedidos/{entry}", {"acao": "recepção"}).status_code, 200)
+        self.assertEqual(unread(gate), 1)
+        self.assertNotIn("PUSH-TEST", str(coord.get("/api/push/inbox").json))
+        self.assertNotIn("Estudante fictício", str(coord.get("/api/push/inbox").json))
+        self.assertEqual(self.post(coord, "push/announcement", {"message": "Teste"}).status_code, 403)
+        self.assertEqual(self.post(admin, "push/announcement", {"message": "Comunicado interno"}).status_code, 200)
+        self.assertEqual(unread(gate), 2)
+        before = unread(reception)
+        self.assertEqual(self.post(coord, "push/test", {}).status_code, 200)
+        self.assertEqual(unread(reception), before)
         with patch("backend.push_worker.deliver", return_value=201) as send:
             with psycopg.connect(row_factory=dict_row) as conn:
                 self.assertTrue(process_one(conn))
                 self.assertEqual(conn.execute("SELECT count(*) AS n FROM push_avisos WHERE estado='sent'").fetchone()["n"], 1)
             send.assert_called_once()
-        self.assertEqual(self.post(other, "push/read", {}).status_code, 200)
-        self.assertEqual(owner.get("/api/push/inbox").json["unread"], 2)
-        self.assertEqual(self.post(owner, "push/read", {}).status_code, 200)
-        self.assertEqual(owner.get("/api/push/inbox").json["unread"], 0)
-        self.assertEqual(self.post(owner, "push/unsubscribe", {}).status_code, 200)
-        self.assertFalse(owner.get("/api/push/inbox").json["active"])
+        self.assertEqual(self.post(coord, "push/read", {}).status_code, 200)
+        self.assertEqual(unread(coord), 0)
+        self.assertEqual(unread(reception), before)
+        self.assertEqual(self.post(coord, "logout", {}).status_code, 200)
+        self.assertEqual(coord.get("/api/push/inbox").status_code, 401)
         with psycopg.connect() as conn:
-            self.assertEqual(conn.execute("SELECT count(*) FROM push_avisos").fetchone()[0], 0)
-            self.assertEqual(conn.execute("SELECT count(*) FROM solicitacoes").fetchone()[0], 1)
+            self.assertEqual(conn.execute("SELECT count(*) FROM push_dispositivos WHERE perfil='coordenação'").fetchone()[0], 0)
+            self.assertEqual(conn.execute("SELECT count(*) FROM solicitacoes").fetchone()[0], 2)
+
+    def test_role_routing(self):
+        from backend.push import recipients
+        self.assertEqual(recipients("cadastro", "Saída", "PENDENTE", "aguardando"),
+                         ("coordenação", "superusuário"))
+        self.assertIn("recepção", recipients("aprovar", "Entrada", "APROVADA", "aguardando recepção"))
+        self.assertNotIn("portaria", recipients("recepção", "Entrada", "APROVADA", "entrada concluída"))
+        self.assertIn("portaria", recipients("recepção", "Saída", "APROVADA", "recepção confirmada"))
+
+
+class PushTransportTests(unittest.TestCase):
+    def test_real_encryption_and_vapid_signature_without_network(self):
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+        from requests import Response
+        from backend.push_worker import deliver, NoRedirectSession
+
+        encode = lambda raw: base64.urlsafe_b64encode(raw).decode().rstrip("=")
+        server = ec.generate_private_key(ec.SECP256R1())
+        client = ec.generate_private_key(ec.SECP256R1())
+        raw_private = server.private_numbers().private_value.to_bytes(32, "big")
+        row = {"id": 1, "unread": 1, "endpoint": "https://web.push.apple.com/test",
+               "p256dh": encode(client.public_key().public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)),
+               "auth": encode(bytes(16))}
+        response = Response()
+        response.status_code = 201
+        response._content = b""
+        with patch.dict("os.environ", {"SISGECE_VAPID_PRIVATE_KEY": encode(raw_private),
+                                       "SISGECE_VAPID_SUBJECT": "mailto:push@example.org"}):
+            with patch.object(NoRedirectSession, "request", return_value=response) as send:
+                self.assertEqual(deliver(row), 201)
+                send.assert_called_once()
+                headers = {key.lower(): value for key, value in send.call_args.kwargs["headers"].items()}
+                self.assertIn("authorization", headers)
+                self.assertEqual(headers["content-encoding"], "aes128gcm")

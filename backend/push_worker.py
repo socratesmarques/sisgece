@@ -38,19 +38,24 @@ def deliver(row):
 
 
 def process_one(conn):
-    conn.execute("DELETE FROM push_dispositivos WHERE expira_em<=now()")
+    conn.execute("""DELETE FROM push_dispositivos d WHERE expira_em<=now()
+        OR NOT EXISTS (SELECT 1 FROM administradores a
+            WHERE a.id=d.funcionario AND a.ativo AND a.perfil=d.perfil)""")
+    conn.execute("DELETE FROM push_equipe_avisos WHERE criado_em<now()-interval '30 days'")
     conn.execute("DELETE FROM push_avisos WHERE criado_em<now()-interval '30 days'")
     conn.execute("""UPDATE push_avisos SET estado='failed'
         WHERE estado='pending' AND criado_em<now()-interval '1 day'""")
     # Lock device first; prevents concurrent revocation or other sends for it.
     row = conn.execute("""SELECT a.id,a.dispositivo,a.tentativas,d.endpoint,d.p256dh,d.auth,
-        (SELECT count(*) FROM push_avisos u WHERE u.dispositivo=d.id AND NOT u.lido) AS unread
+        (SELECT count(*) FROM push_equipe_avisos u WHERE u.funcionario=d.funcionario AND u.perfil=d.perfil AND NOT u.lido) AS unread
         FROM push_avisos a JOIN push_dispositivos d ON d.id=a.dispositivo
+        JOIN administradores f ON f.id=d.funcionario AND f.ativo AND f.perfil=d.perfil
         WHERE a.estado='pending' AND a.proxima_tentativa<=now() AND d.expira_em>now()
         ORDER BY a.id LIMIT 1 FOR UPDATE OF d,a SKIP LOCKED""").fetchone()
     if not row:
         return False
     code = deliver(row)
+    print(f"push_worker notice={row['id']} http_status={code} attempt={row['tentativas'] + 1}", flush=True)
     if code in (404, 410):
         conn.execute("DELETE FROM push_dispositivos WHERE id=%s", (row["dispositivo"],))
     else:
