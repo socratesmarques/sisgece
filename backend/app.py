@@ -31,7 +31,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STATIC_ASSET_VERSIONS = {
     name: hashlib.sha256((ROOT / "frontend/static" / name).read_bytes()).hexdigest()[:12]
     for name in (
-        "main.css", "shared.js", "public.js", "staff.js", "snow.js", "mascote.css", "mascote.js",
+        "main.css", "shared.js", "public.js", "staff.js", "mascote.css", "mascote.js",
         "img/sisgece.svg", "img/sisgece-icone.svg", "push.js",
     )
 }
