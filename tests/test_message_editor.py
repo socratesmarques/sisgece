@@ -92,7 +92,7 @@ class MessageEditor(unittest.TestCase):
         self.assertEqual(result.json['marcadores'], ['tipo', 'data', 'horario',
                 'detalhes_etapa', 'detalhes_solicitacao'])
         self.assertTrue(all(row['versao'] == 0 and row['ativo'] for row in result.json['itens']))
-        self.assertTrue(all(row['texto'].startswith('*SISGECE') for row in result.json['itens']))
+        self.assertTrue(all(row['texto'].startswith('*SISGESE') for row in result.json['itens']))
         self.assertTrue(all('mensagem automática' in row['texto'] for row in result.json['itens']))
         preview = self.post(self.admin, 'notificacoes/modelos/prever', {
             'tipo': 'recepção', 'texto': 'O pedido de {tipo} em {data} às {horario} foi processado.',
@@ -101,7 +101,7 @@ class MessageEditor(unittest.TestCase):
         self.assertEqual(preview.status_code, 200)
         msg = preview.json['texto']
         self.assertEqual(msg, 'O pedido de Entrada em 21/01/2030 às 14:30 foi processado.')
-        self.assertNotIn('SISGECE', msg)  # Sem cabeçalho/rodapé implícitos.
+        self.assertNotIn('SISGESE', msg)  # Sem cabeçalho/rodapé implícitos.
         with_details = self.post(self.admin, 'notificacoes/modelos/prever', {
             'tipo': 'recepção',
             'texto': 'Recepção: {detalhes_etapa}',
@@ -245,7 +245,7 @@ class MessageEditor(unittest.TestCase):
         sample = {'solicitacao_tipo':'Entrada', 'solicitacao_data':date(2030,1,21),
                   'solicitacao_horario':time(14,30)}
         text = render_full_message('aprovar', full_template('aprovar'), sample)
-        self.assertEqual(text.count('*SISGECE | IFCE Campus Maranguape*'), 1)
+        self.assertEqual(text.count('*SISGESE | IFCE Campus Maranguape*'), 1)
         self.assertIn('*Informações da solicitação*', text)
         self.assertIn('Data: 21/01/2030', text)
         self.assertIn('Esta é uma mensagem automática', text)

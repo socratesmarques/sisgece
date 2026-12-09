@@ -203,7 +203,7 @@ class Notifications(unittest.TestCase):
         with ThreadPoolExecutor(4) as pool:
             list(pool.map(lambda _:process_one(provider),range(4)))
         self.assertEqual(len(provider.messages),1)
-        self.assertIn('SISGECE',provider.messages[0]['text'])
+        self.assertIn('SISGESE',provider.messages[0]['text'])
         self.assertNotIn('telefone',provider.messages[0])
         self.assertFalse(process_one(provider))
         with self.conn() as conn:
