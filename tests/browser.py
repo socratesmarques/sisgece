@@ -128,9 +128,8 @@ with sync_playwright() as pw:
         check_mascot(page)
         check_snow_toggle(page)
         scripts = page.locator("script[src]").evaluate_all("nodes => nodes.map(el => new URL(el.src).pathname)")
-        assert scripts == ["/static/shared.js", "/static/public.js", "/static/mascote.js", "/static/push.js"], scripts
-        expect(page.locator("#notificacoes")).to_be_visible()
-        expect(page.locator("#push-enable")).to_be_hidden()
+        assert scripts == ["/static/shared.js", "/static/public.js", "/static/mascote.js"], scripts
+        expect(page.locator("#notificacoes")).to_have_count(0)
         # Hero logo must decode successfully on desktop and mobile without third-party requests.
         logo = page.locator(".ifce-identity img")
         expect(logo).to_be_visible()
@@ -254,7 +253,7 @@ with sync_playwright() as pw:
         page.goto(url + "/equipe")
         check_snow_toggle(page)
         scripts = page.locator("script[src]").evaluate_all("nodes => nodes.map(el => new URL(el.src).pathname)")
-        assert scripts == ["/static/shared.js", "/static/staff.js"], scripts
+        assert scripts == ["/static/shared.js", "/static/staff.js", "/static/push.js"], scripts
         sign_in(page, str(roles.index(role)) + suffix)
         page.locator("#filtro [name=q]").fill(values["matricula"])
         page.get_by_role("button", name="Buscar solicitações").click()
