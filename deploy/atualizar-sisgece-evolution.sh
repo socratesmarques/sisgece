@@ -243,7 +243,7 @@ restore_on_error() {
           up -d --no-deps --force-recreate sisgece-notifications
       else
         SISGECE_IMAGE="$OLD_IMAGE" docker compose -p "$PROJECT" -f "$COMPOSE" \
-          create --no-deps --force-recreate sisgece-notifications
+          up --no-start --no-deps --force-recreate sisgece-notifications
       fi
     ) || echo "ATENÇÃO: restaure o worker antigo manualmente." >&2
   fi
@@ -294,7 +294,7 @@ else
   (
     cd "$EVO_DIR"
     SISGECE_IMAGE="$NEW_IMAGE" docker compose -p "$PROJECT" -f "$COMPOSE" \
-      create --no-deps --force-recreate sisgece-notifications
+      up --no-start --no-deps --force-recreate sisgece-notifications
   )
 fi
 
