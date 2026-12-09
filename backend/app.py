@@ -324,6 +324,7 @@ def login():
         "INSERT INTO sessoes VALUES (%s,%s,now()+interval '8 hours')",
         (digest(token), row["id"]),
     )
+    push.revoke_browser(db(), keep_account=row["id"])
     response = jsonify(ok=True)
     response.set_cookie(
         COOKIE, token, httponly=True, secure=not LOCAL, samesite="Strict", max_age=28800
@@ -338,6 +339,7 @@ def logout():
     )
     response = jsonify(ok=True)
     response.delete_cookie(COOKIE, secure=not LOCAL)
+    push.revoke_browser(db(), response)
     return response
 
 
@@ -393,7 +395,6 @@ def submit():
         subscribe(db(), sid, request.json)
     except ValueError as error:
         abort(400, str(error))
-    push.bind_request(db(), sid)
     event_id = event(movement+" · envio por " + data["origem"], sid)
     enqueue(db(), sid, event_id, "cadastro")
     push.enqueue(db(), sid, event_id, "cadastro")
@@ -597,6 +598,7 @@ def delete_request(sid):
         revoke(db(), sid)
         query("DELETE FROM push_avisos WHERE solicitacao=%s", (sid,))
         query("DELETE FROM push_pedidos WHERE solicitacao=%s", (sid,))
+        query("DELETE FROM push_equipe_avisos WHERE solicitacao=%s", (sid,))
         event("Solicitação excluída", sid)
     return {"ok": True}
 
@@ -695,6 +697,7 @@ def account():
             (name, usuario, role, active, hashed, uid),
         )
         query("DELETE FROM sessoes WHERE funcionario=%s", (uid,))
+        push.revoke_account(db(), uid, clear_inbox=(old["perfil"] != role or not active))
         action = "Alteração"
     event(
         action + " de conta",
