@@ -1007,3 +1007,12 @@ footer b {
 
 
 @media(max-width:520px){.message-preview-controls{width:100%}.message-preview-controls>label:first-child{flex:1 1 100%}.message-insert-tools>span{flex-basis:100%}}
+
+/* Central de notificações exclusiva da equipe. */
+.push-count { display: inline-flex; align-items: center; justify-content: center; min-width: 1.6em; padding: .1em .4em; border-radius: 99px; background: #23633b; color: white; font-size: .8em; }
+.push-count[hidden] { display: none; }
+.push-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.push-list { padding: 0; list-style: none; }
+.push-list li { padding: .85rem .25rem; border-bottom: 1px solid currentColor; }
+.push-list li small { display: block; opacity: .8; margin-top: .35rem; }
+.push-list li[data-unread="true"] { font-weight: 600; }
