@@ -154,3 +154,30 @@ class PushFlowTests(unittest.TestCase):
         self.assertIn("recepção", recipients("aprovar", "Entrada", "APROVADA", "aguardando recepção"))
         self.assertNotIn("portaria", recipients("recepção", "Entrada", "APROVADA", "entrada concluída"))
         self.assertIn("portaria", recipients("recepção", "Saída", "APROVADA", "recepção confirmada"))
+
+
+class PushTransportTests(unittest.TestCase):
+    def test_real_encryption_and_vapid_signature_without_network(self):
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
+        from requests import Response
+        from backend.push_worker import deliver, NoRedirectSession
+
+        encode = lambda raw: base64.urlsafe_b64encode(raw).decode().rstrip("=")
+        server = ec.generate_private_key(ec.SECP256R1())
+        client = ec.generate_private_key(ec.SECP256R1())
+        raw_private = server.private_numbers().private_value.to_bytes(32, "big")
+        row = {"id": 1, "unread": 1, "endpoint": "https://web.push.apple.com/test",
+               "p256dh": encode(client.public_key().public_bytes(Encoding.X962, PublicFormat.UncompressedPoint)),
+               "auth": encode(bytes(16))}
+        response = Response()
+        response.status_code = 201
+        response._content = b""
+        with patch.dict("os.environ", {"SISGECE_VAPID_PRIVATE_KEY": encode(raw_private),
+                                       "SISGECE_VAPID_SUBJECT": "mailto:push@example.org"}):
+            with patch.object(NoRedirectSession, "request", return_value=response) as send:
+                self.assertEqual(deliver(row), 201)
+                send.assert_called_once()
+                headers = {key.lower(): value for key, value in send.call_args.kwargs["headers"].items()}
+                self.assertIn("authorization", headers)
+                self.assertEqual(headers["content-encoding"], "aes128gcm")
