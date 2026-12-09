@@ -70,6 +70,15 @@ class Seo(unittest.TestCase):
             with self.subTest(path=path):
                 self.assertEqual(self.client.get(path).headers["X-Robots-Tag"], "noindex")
 
+    def test_notification_tab_is_text_only_and_keeps_unread_counter(self):
+        staff = self.client.get("/equipe").text
+        tab = re.search(r'<button id="ver-notificacoes"[^>]*>(.*?)</button>', staff, re.S)
+        self.assertIsNotNone(tab)
+        self.assertNotIn("<svg", tab[1])
+        self.assertIn("Notificações", tab[1])
+        self.assertIn('id="push-count"', tab[1])
+        self.assertIn('id="notificacoes"', staff)
+
     def test_without_canonical_origin_does_not_advertise_site(self):
         app.config.update(PUBLIC_SITE_URL=None, GOOGLE_SITE_VERIFICATION="valor-de-teste")
         home = self.client.get("/")
