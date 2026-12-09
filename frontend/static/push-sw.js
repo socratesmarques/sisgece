@@ -9,7 +9,7 @@ self.addEventListener("push", event => {
     if (/^sisgece-\d+$/.test(data?.tag)) tag = data.tag;
   } catch {}
   event.waitUntil(Promise.all([self.registration.showNotification("SISGECE", {
-    body: "Há uma nova atualização. Abra o aplicativo para consultar.",
+    body: "Há uma nova atualização. Abra o painel da equipe para consultar.",
     tag,
     icon: "/static/img/sisgece-icone.svg"
   }), unread && self.navigator.setAppBadge ? self.navigator.setAppBadge(unread).catch(() => {}) : Promise.resolve()]));
@@ -17,9 +17,9 @@ self.addEventListener("push", event => {
 self.addEventListener("notificationclick", event => {
   event.notification.close();
   event.waitUntil((async () => {
-    const target = new URL("/#notificacoes", self.location.origin).href;
+    const target = new URL("/equipe#notificacoes", self.location.origin).href;
     const clients = await self.clients.matchAll({type:"window", includeUncontrolled:true});
-    const existing = clients.find(client => new URL(client.url).pathname === "/");
+    const existing = clients.find(client => new URL(client.url).pathname === "/equipe");
     if (existing) {
       await existing.navigate(target);
       return existing.focus();
