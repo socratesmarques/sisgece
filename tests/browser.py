@@ -7,25 +7,16 @@ from playwright.sync_api import sync_playwright, expect
 
 url = os.getenv("TEST_URL", "http://127.0.0.1:8004")
 
-def check_snow_toggle(page):
-    toggle = page.get_by_role("contentinfo").get_by_role("button", name="Efeito de neve")
-    layer = page.locator(".snowfall")
-    expect(toggle).to_have_attribute("aria-pressed", "false")
-    expect(layer).to_have_count(0)
-
-    toggle.press("Enter")
-    expect(toggle).to_have_attribute("aria-pressed", "true")
-    expect(layer).to_have_attribute("aria-hidden", "true")
-    expect(layer).to_have_css("pointer-events", "none")
-    flake = layer.locator(".snowfall__flake").first
-    expect(flake).to_have_css("animation-name", "snow-fall")
-
-    page.emulate_media(reduced_motion="reduce")
-    expect(flake).to_have_css("animation-play-state", "paused")
-    page.emulate_media(reduced_motion="no-preference")
-    toggle.click()
-    expect(toggle).to_have_attribute("aria-pressed", "false")
-    expect(layer).to_have_count(0)
+def check_footer(page):
+    footer = page.get_by_role("contentinfo")
+    expect(footer).to_be_visible()
+    expect(footer).to_have_css("background-image", "none")
+    expect(footer).to_have_css("background-color", "rgb(16, 47, 45)")
+    expect(footer.locator(".site-footer__brand img")).to_be_visible()
+    expect(footer.locator(".site-footer__bottom a")).to_have_count(4)
+    expect(footer.get_by_role("button", name="Efeito de neve")).to_have_count(0)
+    expect(page.locator(".snowfall")).to_have_count(0)
+    assert footer.evaluate("el => el.scrollWidth <= el.clientWidth"), "Rodapé com rolagem horizontal"
 
 
 def check_mascot(page):
@@ -126,7 +117,7 @@ with sync_playwright() as pw:
         page = browser.new_page(viewport={"width": width, "height": 844})
         page.goto(url)
         check_mascot(page)
-        check_snow_toggle(page)
+        check_footer(page)
         scripts = page.locator("script[src]").evaluate_all("nodes => nodes.map(el => new URL(el.src).pathname)")
         assert scripts == ["/static/shared.js", "/static/public.js", "/static/mascote.js"], scripts
         expect(page.locator("#notificacoes")).to_have_count(0)
@@ -251,7 +242,7 @@ with sync_playwright() as pw:
     for width, role in zip((1280, 390, 390), roles):
         page = browser.new_page(viewport={"width": width, "height": 844})
         page.goto(url + "/equipe")
-        check_snow_toggle(page)
+        check_footer(page)
         scripts = page.locator("script[src]").evaluate_all("nodes => nodes.map(el => new URL(el.src).pathname)")
         assert scripts == ["/static/shared.js", "/static/staff.js", "/static/push.js"], scripts
         sign_in(page, str(roles.index(role)) + suffix)

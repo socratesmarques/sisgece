@@ -41,6 +41,19 @@ class FooterCredits(unittest.TestCase):
         self.assertIn('<svg', logo)
         self.assertIn('</svg>', logo)
 
+    def test_no_snow_or_decorative_footer_gradient(self):
+        html = (ROOT / 'frontend/templates/home.html').read_text(encoding='utf-8')
+        css = (ROOT / 'frontend/static/main.css').read_text(encoding='utf-8')
+        shared = (ROOT / 'frontend/static/shared.js').read_text(encoding='utf-8')
+        footer = css.split('.site-footer {', 1)[1].split('}', 1)[0]
+        self.assertIn('background: var(--ink);', footer)
+        self.assertNotIn('gradient(', footer)
+        self.assertNotIn('id="neve"', html)
+        self.assertNotIn('snow-toggle', css)
+        self.assertNotIn('snowfall', css)
+        self.assertNotIn('snowToggle', shared)
+        self.assertFalse((ROOT / 'frontend/static/snow.js').exists())
+
     def test_responsive_styles(self):
         css = (ROOT / 'frontend/static/main.css').read_text(encoding='utf-8')
         self.assertIn('.site-footer {', css)
