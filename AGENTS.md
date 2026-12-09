@@ -60,7 +60,7 @@ Sempre:
 
 ## Web Push
 
-- Preserve o opt-in explícito e o vínculo por dispositivo, sem usar CPF, matrícula ou protocolo como credencial.
+- Web Push exclusivo da equipe autenticada. Preserve o opt-in por dispositivo vinculado à conta e ao perfil; nunca peça permissão no formulário público.
 - Não inclua dados pessoais no payload Web Push nem cacheie páginas/API com informações de estudantes.
 - Mantenha VAPID fora do Git, migrações aditivas e o worker independente; consulte docs/WEB-PUSH.md.
 - Teste isolamento, revogação, autorização administrativa e a integração com o fluxo de pedidos.
