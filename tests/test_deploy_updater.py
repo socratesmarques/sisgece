@@ -90,7 +90,7 @@ docker() {
                                  "worker-parado" if running == "true" else "")
 
     def test_apply_recovers_after_backup_or_worker_failure(self):
-        for failure in ("backup", "worker"):
+        for failure in ("backup", "worker", "inactive-worker", "inactive-success"):
             with self.subTest(failure=failure), tempfile.TemporaryDirectory() as tmp:
                 home = Path(tmp)
                 repo = home / "repo"
@@ -126,7 +126,12 @@ case "$1 $2" in
             '{{.HostConfig.NetworkMode}}') echo sisgece-net ;;
             '{{len .Mounts}}') echo 0 ;;
             '{{.Config.Image}}') echo sisgece:anterior ;;
-            '{{.State.Running}}') echo true ;;
+            '{{.State.Running}}')
+                if [[ "${5:-}" == evolution-sisgece-sisgece-notifications-1 && "$FAILURE" == inactive-* ]]; then
+                    echo false
+                else
+                    echo true
+                fi ;;
             *Config.Env*) cat "$HOME/sisgece-prod-evolution.env" ;;
         esac ;;
     'port sisgece-app') echo 127.0.0.1:18081 ;;
@@ -136,8 +141,14 @@ case "$1 $2" in
         [[ "$FAILURE" != backup ]] || exit 42 ;;
     'exec sisgece-app') echo evolution ;;
     'compose -p')
-        if [[ "$*" == *'up -d'* && "$SISGECE_IMAGE" == sisgece:prod-abc123 ]]; then
-            [[ "$FAILURE" != worker ]] || exit 42
+        [[ "$*" != *'create --no-deps'* ]] || exit 98
+        if [[ "$SISGECE_IMAGE" == sisgece:prod-abc123 ]]; then
+            if [[ "$*" == *'up -d'* && "$FAILURE" == worker ]]; then
+                exit 42
+            fi
+            if [[ "$*" == *'up --no-start --no-deps'* && "$FAILURE" == inactive-worker ]]; then
+                exit 42
+            fi
         fi ;;
     'build -t'|'stop sisgece-app'|'rename '*|'run -d'|'rm -f'|'start sisgece-app') ;;
     *) exit 98 ;;
@@ -155,12 +166,22 @@ esac
                 result = subprocess.run(["bash", str(UPDATER), "--apply"], env=env,
                                         capture_output=True, text=True, timeout=10)
                 actions = (home / "actions").read_text().splitlines()
+                if failure == "inactive-success":
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertTrue(any(line.startswith("sisgece:prod-abc123 compose ") and
+                                        "up --no-start --no-deps --force-recreate" in line for line in actions))
+                    self.assertFalse(any("up -d" in line for line in actions))
+                    self.assertNotIn(" start sisgece-app", actions)
+                    continue
                 self.assertEqual(result.returncode, 42, result.stderr)
                 self.assertEqual(result.stderr.count("Tentando restaurar"), 1)
                 self.assertIn(" start sisgece-app", actions)
+                expected = "up --no-start --no-deps" if failure == "inactive-worker" else "up -d"
                 self.assertTrue(any(line.startswith("sisgece:anterior compose ") and
-                                    "up -d" in line for line in actions))
-                self.assertEqual(" rm -f sisgece-app" in actions, failure == "worker")
+                                    expected in line for line in actions))
+                if failure == "inactive-worker":
+                    self.assertFalse(any("up -d" in line for line in actions))
+                self.assertEqual(" rm -f sisgece-app" in actions, failure in ("worker", "inactive-worker"))
 
     def run_restart(self, **settings):
         with tempfile.TemporaryDirectory() as tmp:
