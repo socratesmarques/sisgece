@@ -2,7 +2,7 @@
 
 ## Escopo e garantias
 
-O WhatsApp é o único canal de acompanhamento para solicitantes. Não muda aprovação, reprovação,
+O acompanhamento de novos pedidos usa a chave privada do comprovante. O WhatsApp é complementar. No formulário Evolution, a opção começa desmarcada. Clientes antigos que omitem o campo ainda seguem o modo automático configurado. Não muda aprovação, reprovação,
 recepção, portaria ou reabertura. Não existe cancelamento institucional de pedido
 no SISGECE; `cancelled` é somente um estado de notificação.
 

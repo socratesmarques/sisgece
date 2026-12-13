@@ -1,3 +1,5 @@
+> Registro histórico. Para a versão em desenvolvimento consulte [o guia atual](../README.md) e [os testes](../ROADMAP.md).
+
 # SISGECE — contexto técnico para transferência entre IAs e desenvolvedores
 
 > **Fotografia do repositório em 17/11/2026.** Base: arquivos da branch `main`, README, documentação de implantação e PR #9. **Não é um atestado do estado do servidor**: código versionado, recurso em PR, testes, homologação e produção são estados diferentes.
@@ -16,7 +18,7 @@
 | Capacidade | Situação verificada em 17/11/2026 | Evidência |
 | --- | --- | --- |
 | Solicitar Entrada e Saída | Implementado na `main` | `backend/app.py`, `frontend/templates/home.html` |
-| Consultar pedido por código de 10 caracteres | Implementado na `main`; há compatibilidade com recibos antigos | `backend/app.py` |
+| Consultar pedido na branch de evolução | POST /api/acompanhar exige chave privada de 43 caracteres emitida no novo comprovante. Não aceita recibos antigos nem o protocolo | `backend/app.py` |
 | Aprovar/reprovar entradas e saídas | Implementado na `main`; reprovação exige mensagem | `backend/app.py`, `db/006.sql` |
 | Conferir saída na recepção e na portaria | Implementado na `main`, apenas para saídas aprovadas | `backend/app.py` |
 | Histórico de eventos e correções | Implementado na `main` | `backend/app.py`, `db/002.sql` |

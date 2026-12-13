@@ -1,3 +1,5 @@
+> Registro histórico. Para a versão em desenvolvimento consulte [o guia atual](../README.md) e [os testes](../ROADMAP.md).
+
 # SISGECE — briefing rápido para transferência de contexto
 
 > Atualizado em 17/11/2026. Fonte: código e README da `main` e situação dos pull requests no GitHub. Este documento **não comprova** que a versão da `main` esteja instalada no servidor institucional.

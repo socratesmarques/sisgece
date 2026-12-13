@@ -6,6 +6,7 @@ RUN pip install --no-cache-dir -r requirements.txt && useradd --system sisgece
 COPY backend backend
 COPY frontend frontend
 COPY db db
+COPY --chmod=0444 deploy/worker_health.py /app/worker_health.py
 # Preserve a non-root runtime even when the build checkout has restrictive modes.
 RUN chmod -R a+rX backend frontend db
 USER sisgece

@@ -1,4 +1,16 @@
-# SISGECE · IFCE Campus Maranguape
+# SISGESE · IFCE Campus Maranguape
+
+## Guia da versão em desenvolvimento
+
+Consulte o [roadmap](ROADMAP.md), [operações](docs/OPERACAO.md) e [Web Push](docs/WEB-PUSH.md). Os identificadores técnicos sisgece permanecem.
+
+- **Solicitante** — guarde o protocolo e a chave privada separadamente. Qualquer pessoa com a chave consegue consultar tipo, situação e etapa. O banco guarda somente o hash da chave. Feche o comprovante ao terminar em um aparelho compartilhado. Se perder a chave ou o envio ficar sem confirmação, procure a coordenação antes de abrir outro pedido. O protocolo não dá acesso à consulta.
+- **Coordenação e superusuário** — selecione o período de cadastro no horário de Fortaleza. Os números abrem a fila correspondente. A média usa a decisão vigente. Reaberturas ficam sem tempo de decisão até nova análise. Conclusões também contam como aprovações. A maior espera considera os pendentes cadastrados no período. O CSV contém somente agregados.
+- **Recepção e portaria** — use Aguardando minha função. Entrada termina na recepção. Saída exige conferência da recepção e confirmação da portaria. O comprovante não autoriza a movimentação.
+- **Comunicação** — o formulário permite optar pelo WhatsApp no modo Evolution. A escolha não comprova titularidade do telefone. O modo legado processa clientes sem o campo conforme configuração. Para envio incerto, concilie antes de nova tentativa. O Push é exclusivo da equipe.
+- **Atualização** — 016 acrescenta hashes opcionais de envio e consulta. 017 indexa a criação de pedidos ativos. Teste o tempo de criação do índice e o bloqueio de escritas com volume representativo. Use a mesma revisão na aplicação e nos workers.
+
+## Funcionamento
 
 Sistema de Gerenciamento de Entrada e Saída de Estudantes. O formulário recebe pedidos de entrada e de saída. Entradas e saídas ficam com situação PENDENTE para aprovação ou recusa pela coordenação ou pelo superusuário. A recusa exige uma mensagem ao solicitante. A aprovação de uma entrada não atesta o ingresso físico: a recepção ainda precisa confirmar a entrada, que é concluída nessa etapa, sem passar pela portaria. Para saídas, a recepção confere a autorização e a portaria registra a saída efetiva. Na página inicial, aluno ou responsável informa os dados declarados e recebe uma confirmação de cadastro com orientação de acompanhamento pelo WhatsApp quando o serviço está habilitado. O acompanhamento público é feito pelo WhatsApp quando o serviço está habilitado. O recibo indica que o pedido foi salvo. A coordenação verifica identidade, filiação e autorização pelos procedimentos institucionais antes de decidir.
 

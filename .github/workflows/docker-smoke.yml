@@ -1,7 +1,10 @@
 name: PostgreSQL, API e navegador
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   verificar:
+    timeout-minutes: 25
     runs-on: ubuntu-latest
     services:
       db:
@@ -27,6 +30,11 @@ jobs:
       - run: docker build -t sisgece:ci .
       - run: docker run -d --name web --network host -e PGHOST -e PGUSER -e PGPASSWORD -e LOCAL_HTTP sisgece:ci
       - run: curl --retry 15 --retry-all-errors --retry-delay 1 -fsS http://localhost:3000/api/ready
+      - name: Verificar migração repetida e filas sem despachos externos
+        run: |
+          docker exec web python backend/manage.py migrate
+          docker exec web python worker_health.py whatsapp
+          docker exec web python worker_health.py push
       - run: python -m playwright install --with-deps chromium
       - run: python tests/browser.py
         env:

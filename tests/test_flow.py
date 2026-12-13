@@ -3,6 +3,7 @@
 import os
 import secrets
 import unittest
+from uuid import uuid4
 from concurrent.futures import ThreadPoolExecutor
 
 import psycopg
@@ -198,6 +199,80 @@ class Flow(unittest.TestCase):
             self.assertTrue(rows)
             self.assertTrue(all(row["tipo"] == movement for row in rows))
 
+    def test_private_receipt_and_concurrent_retry(self):
+        form = dict(origem="Aluno", aluno="Teste", matricula="RECIBO-TESTE",
+                    responsavel="Teste", telefone="85987654321", data="2030-01-01",
+                    hora="12:00", justificativa="Teste", idempotencia=str(uuid4()))
+        client = app.test_client()
+        self.assertEqual(self.post(client, "solicitar", dict(form, idempotencia="a")).status_code, 400)
+        with ThreadPoolExecutor(2) as pool:
+            receipts = list(pool.map(lambda c: self.post(c, "solicitar", form),
+                                     [app.test_client(), app.test_client()]))
+        created, duplicate = sorted(receipts, key=lambda r: r.status_code)
+        self.assertEqual((created.status_code, duplicate.status_code), (201, 409))
+        self.assertEqual(set(created.json), {"ok", "consulta", "protocolo"})
+        self.assertEqual(set(duplicate.json), {"erro"})
+        key = created.json["consulta"]
+        self.assertEqual(len(key), 43)
+        for wrong in (created.json["protocolo"], "a" * 43, None, form["idempotencia"]):
+            self.assertEqual(self.post(client, "acompanhar", {"consulta": wrong}).status_code, 404)
+        result = self.post(client, "acompanhar", {"consulta": key})
+        self.assertEqual(result.headers["Cache-Control"], "no-store")
+        self.assertEqual(result.json, {"tipo": "Saída", "status": "PENDENTE", "etapa": "aguardando"})
+        with psycopg.connect() as db:
+            sid, stored = db.execute("SELECT id, consulta_hash FROM solicitacoes WHERE protocolo=%s",
+                                     (created.json["protocolo"],)).fetchone()
+            self.assertNotEqual(stored, key)
+            self.assertEqual(db.execute("SELECT count(*) FROM eventos WHERE solicitacao=%s",
+                                        (sid,)).fetchone()[0], 1)
+        self.post(client, "login", {"usuario": "user0", "senha": self.password})
+        path = "/api/pedidos?q=RECIBO-TESTE&fila=1&ordem=antigos"
+        self.assertEqual(client.get(path + "&data=2030-01-02&ate=2030-01-01").status_code, 400)
+        self.assertEqual(client.get(path + "&data=2030-01-02").json["itens"], [])
+        items = client.get(path + "&data=2029-12-31&ate=2030-01-01").json["itens"]
+        self.assertEqual([item["id"] for item in items], [sid])
+        self.assertNotIn("consulta_hash", items[0])
+        self.assertEqual(self.post(client, f"pedidos/{sid}/excluir", {}).status_code, 200)
+        self.assertEqual(self.post(client, "acompanhar", {"consulta": key}).status_code, 404)
+
+    def test_operational_stage_excludes_legacy_and_unapproved(self):
+        client = app.test_client()
+        idx = ROLES.index("coordenação")
+        self.post(client, "login", {"usuario": f"user{idx}", "senha": self.password})
+        before = client.get("/api/indicadores").json
+        with psycopg.connect() as conn:
+            for i, (kind, status) in enumerate([
+                ("Saída", "PENDENTE"), ("Saída", "REPROVADA"),
+                ("Entrada", "APROVADA"), ("Saída", "APROVADA"),
+            ]):
+                conn.execute("""INSERT INTO solicitacoes(tipo,status,etapa,justificativa,protocolo)
+                    VALUES (%s,%s,'aguardando','Teste',%s)""", (kind,status,f"STAGE-{i}"))
+        for selector in ("etapa=aguardando", "indicador=recepcao"):
+            rows = client.get("/api/pedidos?q=STAGE-&" + selector).json["itens"]
+            self.assertEqual([row["protocolo"] for row in rows], ["STAGE-3"])
+        self.assertEqual(client.get("/api/indicadores").json["recepcao"], before["recepcao"] + 1)
+
+    def test_reports_restricted_cohort(self):
+        public = app.test_client()
+        url = "/api/indicadores?dias=7"
+        self.assertEqual(public.get(url).status_code, 401)
+        for index, role in enumerate(ROLES):
+            client = app.test_client()
+            self.post(client, "login", {"usuario": f"user{index}", "senha": self.password})
+            report = client.get(url)
+            csv = client.get(url + "&formato=csv")
+            if role in ("recepção", "portaria"):
+                self.assertEqual((report.status_code, csv.status_code), (403, 403))
+                continue
+            self.assertEqual(report.status_code, 200)
+            self.assertEqual(csv.mimetype, "text/csv")
+            self.assertNotIn(b"aluno", csv.data)
+            for field in ("recebidas", "pendentes", "aprovadas", "reprovadas", "concluidas"):
+                items = client.get("/api/pedidos?dias=7&indicador=" + field).json["itens"]
+                self.assertEqual(len(items), report.json[field])
+            self.assertEqual(client.get("/api/indicadores?dias=x").status_code, 400)
+            self.assertEqual(client.get("/api/pedidos?indicador=x").status_code, 400)
+
     def test_workflow(self):
         public = app.test_client()
         self.assertEqual(public.get("/api/pedidos").status_code, 401)
@@ -247,7 +322,8 @@ class Flow(unittest.TestCase):
         self.assertEqual(act(desk, "recepção"), 200)
         self.assertEqual(act(desk, "recepção"), 409)
         self.assertEqual(act(gate, "portaria"), 200)
-        self.assertEqual(receipt.json, {"ok": True})
+        self.assertEqual(self.post(public, "acompanhar", {"consulta": receipt.json["consulta"]}).json,
+                         dict(tipo="Saída", etapa="saída concluída", status="APROVADA"))
         self.assertEqual(
             self.movement_state(coord, path),
             dict(tipo="Saída", etapa="saída concluída", status="APROVADA", mensagem=""),

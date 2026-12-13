@@ -33,7 +33,7 @@ class StaticAssetsTests(unittest.TestCase):
                     scripts.append("mascote.js")
                     self.assertNotIn('id="notificacoes"', html)
                 else:
-                    scripts.append("push.js")
+                    scripts.extend(["push.js", "reports.js"])
                     self.assertIn('id="notificacoes"', html)
                 self.assertEqual(re.findall(r'<script defer src="([^"]+)"', html),
                                  [f"/static/{name}?v={STATIC_ASSET_VERSIONS[name]}" for name in scripts])
@@ -59,7 +59,10 @@ class StaticAssetsTests(unittest.TestCase):
         shared = (static / "shared.js").read_bytes()
         public = (static / "public.js").read_bytes()
         staff = (static / "staff.js").read_bytes()
-        self.assertLess(len(shared) + len(public), 7000)
+        # Inclui revis?o, comprovante e acompanhamento privado.
+        import gzip
+        self.assertLess(len(shared) + len(public), 10 * 1024)
+        self.assertLess(len(gzip.compress(shared)) + len(gzip.compress(public)), 4096)
         self.assertLess(len(shared) + len(public), (len(shared) + len(staff)) * 0.4)
         self.assertIn(b"solicitar", public)
         self.assertNotIn(b"loadMessageModels", public)
