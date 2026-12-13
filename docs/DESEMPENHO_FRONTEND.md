@@ -1,3 +1,5 @@
+> Registro histórico. Para a versão em desenvolvimento consulte [o guia atual](../README.md) e [os testes](../ROADMAP.md).
+
 # Desempenho do frontend — etapa 4
 
 ## Escopo
