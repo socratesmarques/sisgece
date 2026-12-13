@@ -405,7 +405,7 @@ def submit():
          submission_hash, digest(tracking_key)),
     ).fetchone()
     if not created:
-        abort(409, "Este envio já foi registrado. Para recuperar o comprovante, procure a coordenação.")
+        abort(409, "Este envio já foi registrado. Consulte a coordenação antes de enviar outro pedido.")
     sid = created["id"]
     try:
         subscribe(db(), sid, request.json)
@@ -469,13 +469,17 @@ def requests_list():
     if restricted() and (request.args.get("indicador") or request.args.get("dias")):
         abort(403)
     report_filter, report_args = reports.list_filter()
+    if stage:
+        if stage not in reports.STAGES:
+            abort(400, "Etapa inválida.")
+        report_filter += " AND " + reports.approved(stage)
     return listing(
         """SELECT id,tipo,protocolo,declarado->>'aluno' AS aluno,status,etapa,
             data_solicitada::text, horario_solicitado::text
         FROM solicitacoes
         WHERE excluida_em IS NULL
         AND (protocolo ILIKE %s OR declarado->>'aluno' ILIKE %s OR declarado->>'matricula' ILIKE %s)
-        AND (%s='' OR status=%s) AND (%s='' OR etapa=%s) AND (%s='' OR tipo=%s)
+        AND (%s='' OR status=%s) AND (%s='' OR tipo=%s)
         AND (%s::date IS NULL OR data_solicitada>=%s::date)
         AND (%s::date IS NULL OR data_solicitada<=%s::date)
         AND (%s OR CASE %s
@@ -490,7 +494,7 @@ def requests_list():
           OR (%s='recepção' AND lower(tipo)='entrada'
               AND etapa IN ('aguardando recepção','entrada concluída'))
         )))""" + report_filter + " ORDER BY id " + order,
-        (term, term, term, status, status, stage, stage, movement, movement,
+        (term, term, term, status, status, movement, movement,
          start, start, end, end, request.args.get("fila") != "1", role,
          not restricted(), role, *report_args),
     )

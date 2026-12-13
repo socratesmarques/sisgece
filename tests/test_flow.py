@@ -235,6 +235,23 @@ class Flow(unittest.TestCase):
         self.assertEqual(self.post(client, f"pedidos/{sid}/excluir", {}).status_code, 200)
         self.assertEqual(self.post(client, "acompanhar", {"consulta": key}).status_code, 404)
 
+    def test_operational_stage_excludes_legacy_and_unapproved(self):
+        client = app.test_client()
+        idx = ROLES.index("coordenação")
+        self.post(client, "login", {"usuario": f"user{idx}", "senha": self.password})
+        before = client.get("/api/indicadores").json
+        with psycopg.connect() as conn:
+            for i, (kind, status) in enumerate([
+                ("Saída", "PENDENTE"), ("Saída", "REPROVADA"),
+                ("Entrada", "APROVADA"), ("Saída", "APROVADA"),
+            ]):
+                conn.execute("""INSERT INTO solicitacoes(tipo,status,etapa,justificativa,protocolo)
+                    VALUES (%s,%s,'aguardando','Teste',%s)""", (kind,status,f"STAGE-{i}"))
+        for selector in ("etapa=aguardando", "indicador=recepcao"):
+            rows = client.get("/api/pedidos?q=STAGE-&" + selector).json["itens"]
+            self.assertEqual([row["protocolo"] for row in rows], ["STAGE-3"])
+        self.assertEqual(client.get("/api/indicadores").json["recepcao"], before["recepcao"] + 1)
+
     def test_reports_restricted_cohort(self):
         public = app.test_client()
         url = "/api/indicadores?dias=7"

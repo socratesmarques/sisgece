@@ -7,14 +7,31 @@ from zoneinfo import ZoneInfo
 from flask import Response, abort, request
 
 
+EXIT = "lower(tipo) IN ('saida','saída')"
+ENTRY = "lower(tipo)='entrada'"
+STAGES = {
+    "aguardando": EXIT,
+    "aguardando recepção": ENTRY,
+    "recepção confirmada": EXIT,
+    "entrada concluída": ENTRY,
+    "saída concluída": EXIT,
+}
+
+
+def approved(*steps):
+    return "status='APROVADA' AND (" + " OR ".join(
+        f"({STAGES[step]} AND etapa='{step}')" for step in steps
+    ) + ")"
+
+
 METRICS = {
     "recebidas": "TRUE",
-    "pendentes": "status IN ('PENDENTE','RECEBIDA')",
+    "pendentes": f"status IN ('PENDENTE','RECEBIDA') AND ({ENTRY} OR {EXIT})",
     "aprovadas": "status='APROVADA'",
     "reprovadas": "status='REPROVADA'",
-    "concluidas": "status='APROVADA' AND etapa IN ('entrada concluída','saída concluída')",
-    "recepcao": "status='APROVADA' AND etapa IN ('aguardando','aguardando recepção')",
-    "portaria": "status='APROVADA' AND etapa='recepção confirmada'",
+    "concluidas": approved("entrada concluída", "saída concluída"),
+    "recepcao": approved("aguardando", "aguardando recepção"),
+    "portaria": approved("recepção confirmada"),
 }
 
 
