@@ -148,7 +148,7 @@ with sync_playwright() as pw:
         with page.expect_response(lambda response: response.url.endswith("/api/solicitar") and response.request.method == "POST") as submitted:
             form.get_by_role("button").click()
         assert submitted.value.status == 201
-        assert submitted.value.json() == {"ok": True}
+        assert submitted.value.json()["ok"] is True
         receipt = page.locator("#recibo")
         expect(receipt).to_contain_text("Solicitação enviada com sucesso!")
         expect(page.locator("#copiar")).to_have_count(0)
@@ -157,7 +157,24 @@ with sync_playwright() as pw:
         expect(form.locator("[name=cpf]")).to_have_value("")
         expect(form.locator("[name=parentesco]")).to_have_value("")
         expect(page.locator("#familia")).to_be_hidden()
-        assert page.locator("#rastrear").count() == 0
+        payload = submitted.value.json()
+        assert set(payload) == {"ok", "consulta", "protocolo"}
+        expect(receipt).to_contain_text(payload["protocolo"])
+        expect(receipt.locator("#chave-consulta")).to_have_text(payload["consulta"])
+        receipt.get_by_role("button", name="Fechar comprovante").click()
+        expect(receipt).to_be_empty()
+        lookup = page.locator("#consulta-pedido")
+        expect(lookup).to_have_attribute("method", "post")
+        for key, expected in ((payload["protocolo"], 404), (payload["consulta"], 200)):
+            lookup.locator("[name=consulta]").fill(key)
+            with page.expect_response(lambda r: r.url.endswith("/api/acompanhar")) as request:
+                lookup.get_by_role("button").click()
+            assert request.value.request.method == "POST"
+            assert key not in page.url
+            assert request.value.status == expected
+        assert request.value.json() == {"tipo": "Saída", "status": "PENDENTE", "etapa": "aguardando"}
+        expect(page.locator("#andamento")).to_contain_text("Em análise")
+        expect(lookup.locator("[name=consulta]")).to_be_empty()
         expect(page.locator("#pedido-status")).to_be_empty()
         expect(form.locator("#enviar-pedido")).to_be_enabled()
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -244,7 +261,7 @@ with sync_playwright() as pw:
         page.goto(url + "/equipe")
         check_footer(page)
         scripts = page.locator("script[src]").evaluate_all("nodes => nodes.map(el => new URL(el.src).pathname)")
-        assert scripts == ["/static/shared.js", "/static/staff.js", "/static/push.js"], scripts
+        assert scripts == ["/static/shared.js", "/static/staff.js", "/static/push.js", "/static/reports.js"], scripts
         sign_in(page, str(roles.index(role)) + suffix)
         page.locator("#filtro [name=q]").fill(values["matricula"])
         page.get_by_role("button", name="Buscar solicitações").click()
@@ -314,9 +331,9 @@ with sync_playwright() as pw:
             public.goto(url)
             public.wait_for_load_state("networkidle")
             form = public.locator("#pedido")
-            expect(public.locator(".guide")).to_have_count(0)  # Saída
+            expect(public.locator(".guide")).to_be_visible()  # Saída
             form.get_by_role("radio", name="Entrada", exact=True).check()
-            expect(public.locator(".guide")).to_have_count(0)  # Entrada
+            expect(public.locator(".guide")).to_be_visible()  # Entrada
             entry = dict(values, aluno="Aluno " + "L" * 194, matricula="ENTRADA-" + secrets.token_hex(5), justificativa="Atendimento de teste no campus")
             for key, value in entry.items():
                 if key not in ("cpf", "parentesco"):
@@ -325,7 +342,7 @@ with sync_playwright() as pw:
                 form.get_by_role("button", name="Enviar solicitação").click()
             expect(public.locator("#recibo")).to_contain_text("O pedido será analisado")
             assert submitted.value.status == 201
-            assert submitted.value.json() == {"ok": True}
+            assert submitted.value.json()["ok"] is True
             staff.locator("#filtro [name=q]").fill(entry["matricula"])
             records = staff.locator("#lista .record")
             expect(records.first).to_be_visible()
@@ -431,7 +448,7 @@ with sync_playwright() as pw:
             expect(detail.get_by_role("button", name="aprovar", exact=True)).to_be_visible()
             expect(detail).to_contain_text("PENDENTE")
             expect(detail.locator(".facts")).not_to_contain_text("Orientação pública de teste")
-            expect(detail.locator("article").filter(has_text="Orientação pública de teste")).to_have_count(1)
+            expect(detail.locator(".timeline li").filter(has_text="Orientação pública de teste")).to_have_count(1)
             if action == "reprovar":
                 remove = records.get_by_role("button", name="Excluir solicitação")
                 confirmation = staff.get_by_role("dialog", name="Excluir solicitação?")

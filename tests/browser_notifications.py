@@ -51,7 +51,10 @@ with sync_playwright() as pw:
         expect(page.locator('#copiar')).to_have_count(0)
         expect(page.locator('#whatsapp-status')).to_have_count(0)
         assert submitted.value.status == 201
-        assert submitted.value.json() == {'ok': True}
+        payload = submitted.value.json()
+        assert set(payload) == {'ok', 'protocolo', 'consulta'} and payload['ok'] is True
+        expect(receipt).to_contain_text(payload['protocolo'])
+        expect(receipt.locator('#chave-consulta')).to_have_text(payload['consulta'])
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
         page.close()
     browser.close()
