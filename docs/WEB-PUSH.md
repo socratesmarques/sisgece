@@ -1,5 +1,9 @@
 # Web Push administrativo / PWA
 
+A central mostra 50 avisos por página, com leitura individual ou em lote. O painel de diagnóstico indica modo de abertura, registro do serviço e última sincronização. A aceitação pelo provedor não comprova exibição. A limpeza ocorre na partida do worker e a cada 15 minutos, em transação separada. Mesmo entre limpezas, o worker ignora pendências com mais de 24 horas e dispositivos vencidos.
+
+Homologação física pendente em iPhone e Android. Com contas fictícias em homologação, conferir instalação, permissão negada, inscrição voluntária, tela bloqueada, abertura da central e revogação no logout. Testes com transporte simulado não comprovam entrega física.
+
 Alunos e responsáveis enviam solicitações pelo formulário público normalmente, sem instalação, inscrição, cookie push ou permissão de notificações. O WhatsApp continua independente e usa a configuração existente. O Web Push e a central de avisos são exclusivos das contas autenticadas da equipe.
 
 ## Destinatários

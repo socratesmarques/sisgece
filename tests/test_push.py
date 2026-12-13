@@ -138,6 +138,19 @@ class PushFlowTests(unittest.TestCase):
                 self.assertTrue(process_one(conn))
                 self.assertEqual(conn.execute("SELECT count(*) AS n FROM push_avisos WHERE estado='sent'").fetchone()["n"], 1)
             send.assert_called_once()
+        self.assertEqual(coord.get("/api/push/inbox?antes=-1").status_code, 400)
+        with patch("backend.push.PAGE_SIZE", 1):
+            page = coord.get("/api/push/inbox").json
+            self.assertTrue(page["more"])
+            mid = page["items"][0]["id"]
+            earlier = coord.get(f"/api/push/inbox?antes={mid}").json
+            self.assertLess(earlier["items"][0]["id"], mid)
+        self.assertEqual(self.post(coord, "push/read", {"id": None}).status_code, 400)
+        self.post(reception, "push/read", {"id": mid})
+        self.assertEqual(unread(coord), page["unread"])
+        self.assertEqual(unread(reception), before)
+        self.post(coord, "push/read", {"id": mid})
+        self.assertEqual(unread(coord), page["unread"] - 1)
         self.assertEqual(self.post(coord, "push/read", {}).status_code, 200)
         self.assertEqual(unread(coord), 0)
         self.assertEqual(unread(reception), before)

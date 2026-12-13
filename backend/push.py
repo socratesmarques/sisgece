@@ -11,6 +11,7 @@ from flask import abort, g, jsonify, request, send_from_directory
 COOKIE = "__Host-sisgece-push" if os.getenv("LOCAL_HTTP") != "1" else "sisgece_push_local"
 SECURE = os.getenv("LOCAL_HTTP") != "1"
 TTL = 90 * 24 * 60 * 60
+PAGE_SIZE = 50
 COORD = ("coordenação", "superusuário")
 ALL_ROLES = (*COORD, "recepção", "portaria")
 EVENTS = {
@@ -188,9 +189,13 @@ def register(app, db, staff, limit, event):
         conn = db()
         uid, role = g.user["id"], g.user["perfil"]
         row = device(conn)
+        cursor = request.args.get("antes")
+        if cursor is not None and not re.fullmatch(r"[1-9][0-9]{0,17}", cursor):
+            abort(400, "Página de avisos inválida.")
         items = conn.execute("""SELECT id,texto,criado_em,lido FROM push_equipe_avisos
             WHERE funcionario=%s AND perfil=%s AND criado_em>now()-interval '30 days'
-            ORDER BY id DESC LIMIT 50""", (uid, role)).fetchall()
+            AND id < COALESCE(%s::bigint,9223372036854775807)
+            ORDER BY id DESC LIMIT %s""", (uid, role, cursor, PAGE_SIZE + 1)).fetchall()
         unread = conn.execute("""SELECT count(*) AS n FROM push_equipe_avisos
             WHERE funcionario=%s AND perfil=%s AND NOT lido AND criado_em>now()-interval '30 days'""",
             (uid, role)).fetchone()["n"]
@@ -198,13 +203,18 @@ def register(app, db, staff, limit, event):
         if row:
             last = conn.execute("""SELECT estado,tentativas FROM push_avisos
                 WHERE dispositivo=%s ORDER BY id DESC LIMIT 1""", (row["id"],)).fetchone()
-        return {"active": bool(enabled() and row), "items": items, "unread": unread, "last": last}
+        return {"active": bool(enabled() and row), "items": items[:PAGE_SIZE],
+                "more": len(items) > PAGE_SIZE, "unread": unread, "last": last}
 
     @app.post("/api/push/read")
     @staff()
     def push_read():
-        db().execute("UPDATE push_equipe_avisos SET lido=true WHERE funcionario=%s AND perfil=%s",
-                     (g.user["id"], g.user["perfil"]))
+        mid = request.json.get("id")
+        if "id" in request.json and (type(mid) is not int or not 0 < mid < 2**63):
+            abort(400, "Aviso inválido.")
+        db().execute("""UPDATE push_equipe_avisos SET lido=true
+                     WHERE funcionario=%s AND perfil=%s AND NOT lido
+                     AND id=COALESCE(%s::bigint,id)""", (g.user["id"], g.user["perfil"], mid))
         return {"ok": True}
 
     @app.post("/api/push/test")
@@ -219,10 +229,10 @@ def register(app, db, staff, limit, event):
             abort(409, "Ative as notificações neste dispositivo primeiro.")
         event_id = event("Teste Web Push")
         conn.execute("""INSERT INTO push_equipe_avisos(funcionario,perfil,evento,texto)
-            VALUES (%s,%s,%s,'Teste de notificações SISGECE.')""",
+            VALUES (%s,%s,%s,'Teste de notificações SISGESE.')""",
             (g.user["id"], g.user["perfil"], event_id))
         conn.execute("""INSERT INTO push_avisos(dispositivo,evento,texto)
-            VALUES (%s,%s,'Teste de notificações SISGECE.')""", (row["id"], event_id))
+            VALUES (%s,%s,'Teste de notificações SISGESE.')""", (row["id"], event_id))
         return {"ok": True}
 
     @app.post("/api/push/announcement")
