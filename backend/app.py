@@ -152,6 +152,7 @@ def value(key, maximum=200, required=True):
         not isinstance(v, str)
         or len(v) > maximum
         or "\x00" in v
+        or re.search(r"[\ud800-\udfff]", v)
         or (required and not v.strip())
     ):
         abort(400, "Campo inválido: " + key)
@@ -385,12 +386,27 @@ def submit():
     movement = request.json.get("tipo", "Saída")
     if movement not in ("Entrada", "Saída"):
         abort(400, "Escolha entrada ou saída.")
+    submission_hash = None
+    if "idempotencia" in request.json:
+        key = value("idempotencia", 36).lower()
+        if not re.fullmatch(r"[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}", key):
+            abort(400, "Identificador de envio inválido.")
+        submission_hash = digest(key)
     protocol = secrets.token_hex(8).upper()
-    sid = query(
-        """INSERT INTO solicitacoes(tipo,status,etapa,declarado,protocolo,justificativa,data_solicitada,horario_solicitado)
-        VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
-        (movement, "PENDENTE", None if movement == "Entrada" else "aguardando", Jsonb(data), protocol, value("justificativa", 2000), dt, tm),
-    ).fetchone()["id"]
+    tracking_key = secrets.token_urlsafe(32)
+    # A restrição única serializa reenvios concorrentes antes de criar eventos.
+    created = query(
+        """INSERT INTO solicitacoes(tipo,status,etapa,declarado,protocolo,justificativa,
+            data_solicitada,horario_solicitado,envio_hash,consulta_hash)
+        VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)
+        ON CONFLICT (envio_hash) WHERE envio_hash IS NOT NULL DO NOTHING RETURNING id""",
+        (movement, "PENDENTE", None if movement == "Entrada" else "aguardando",
+         Jsonb(data), protocol, value("justificativa", 2000), dt, tm,
+         submission_hash, digest(tracking_key)),
+    ).fetchone()
+    if not created:
+        abort(409, "Este envio já foi registrado. Para recuperar o comprovante, procure a coordenação.")
+    sid = created["id"]
     try:
         subscribe(db(), sid, request.json)
     except ValueError as error:
@@ -398,7 +414,24 @@ def submit():
     event_id = event(movement+" · envio por " + data["origem"], sid)
     enqueue(db(), sid, event_id, "cadastro")
     push.enqueue(db(), sid, event_id, "cadastro")
-    return {"ok": True}, 201
+    return {"ok": True, "protocolo": protocol, "consulta": tracking_key}, 201
+
+
+@app.post("/api/acompanhar")
+def track_request():
+    limit("acompanhamento", 60)
+    # A chave privada é emitida uma única vez e nunca faz parte da URL.
+    key = request.json.get("consulta")
+    row = None
+    if isinstance(key, str) and re.fullmatch(r"[a-zA-Z0-9_-]{43}", key):
+        row = query(
+            """SELECT tipo,status,etapa FROM solicitacoes
+            WHERE consulta_hash=%s AND excluida_em IS NULL""",
+            (digest(key),),
+        ).fetchone()
+    if row is None:
+        abort(404, "Solicitação indisponível. Confira a chave no comprovante.")
+    return row
 
 
 def page():
@@ -422,21 +455,41 @@ def restricted():
 def requests_list():
     term = "%" + request.args.get("q", "")[:200] + "%"
     status = request.args.get("status", "")
-    day = request.args.get("data", "")
+    stage = request.args.get("etapa", "")
     movement = request.args.get("tipo", "")
+    role = g.user["perfil"]
+    try:
+        start = date.fromisoformat(request.args["data"]) if request.args.get("data") else None
+        end = date.fromisoformat(request.args["ate"]) if request.args.get("ate") else start
+    except ValueError:
+        abort(400, "Data de pesquisa inválida.")
+    if start and end and start > end:
+        abort(400, "A data final deve ser igual ou posterior à data inicial.")
+    order = "ASC" if request.args.get("ordem") == "antigos" else "DESC"
     return listing(
-        """SELECT id,tipo,protocolo,declarado->>'aluno' AS aluno,status,etapa FROM solicitacoes
+        """SELECT id,tipo,protocolo,declarado->>'aluno' AS aluno,status,etapa,
+            data_solicitada::text, horario_solicitado::text
+        FROM solicitacoes
         WHERE excluida_em IS NULL
         AND (protocolo ILIKE %s OR declarado->>'aluno' ILIKE %s OR declarado->>'matricula' ILIKE %s)
-        AND (%s='' OR status=%s) AND (%s='' OR data_solicitada::text=%s)
-        AND (%s='' OR tipo=%s)
+        AND (%s='' OR status=%s) AND (%s='' OR etapa=%s) AND (%s='' OR tipo=%s)
+        AND (%s::date IS NULL OR data_solicitada>=%s::date)
+        AND (%s::date IS NULL OR data_solicitada<=%s::date)
+        AND (%s OR CASE %s
+          WHEN 'recepção' THEN status='APROVADA' AND (
+            (lower(tipo)='entrada' AND etapa='aguardando recepção')
+            OR (lower(tipo) IN ('saida','saída') AND etapa='aguardando'))
+          WHEN 'portaria' THEN status='APROVADA' AND etapa='recepção confirmada'
+          ELSE status IN ('PENDENTE','RECEBIDA') AND lower(tipo) IN ('entrada','saida','saída')
+        END)
         AND (%s OR (status='APROVADA' AND (
           lower(tipo) IN ('saida','saída')
           OR (%s='recepção' AND lower(tipo)='entrada'
               AND etapa IN ('aguardando recepção','entrada concluída'))
-        ))) ORDER BY id DESC""",
-        (term, term, term, status, status, day, day, movement, movement,
-         not restricted(), g.user["perfil"]),
+        ))) ORDER BY id """ + order,
+        (term, term, term, status, status, stage, stage, movement, movement,
+         start, start, end, end, request.args.get("fila") != "1", role,
+         not restricted(), role),
     )
 
 

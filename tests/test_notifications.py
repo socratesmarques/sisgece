@@ -78,7 +78,7 @@ class Notifications(unittest.TestCase):
         receipt = self.submit()
         self.assertEqual(receipt.status_code,201)
         sid = self.latest()
-        self.assertEqual(receipt.json, {"ok": True})
+        self.assertEqual(set(receipt.json), {"ok", "consulta", "protocolo"})
         with self.conn() as conn:
             token, _ = challenge(conn, sid)
             self.assertFalse(confirm(conn,token,'5585987654322','mock'))
@@ -132,7 +132,7 @@ class Notifications(unittest.TestCase):
                     self.assertEqual(consent['consentimento_versao'], AUTO_CONTACT_VERSION)
                     self.assertEqual(consent['estado'], 'pending')
                     self.assertTrue(consent['telefone'].startswith('+55'))
-                self.assertEqual(receipt.json, {'ok': True})
+                self.assertEqual(set(receipt.json), {"ok", "consulta", "protocolo"})
             # Limpa fila criada neste teste; nenhum envio externo.
             with self.conn() as conn:
                 conn.execute(
@@ -160,7 +160,7 @@ class Notifications(unittest.TestCase):
         with patch('backend.app.enqueue',side_effect=psycopg.OperationalError('test')):
             self.assertEqual(self.submit().status_code,503)
         self.assertEqual(self.latest(),sid)
-        self.assertEqual(receipt.json, {'ok': True})
+        self.assertEqual(set(receipt.json), {"ok", "consulta", "protocolo"})
 
     def test_authorized_changes_only(self):
         from werkzeug.security import generate_password_hash
