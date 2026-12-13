@@ -96,6 +96,8 @@ if ($("login")) {
     if (document.querySelector(".audit-box").open) await audit();
     $("aviso").textContent = editing ? "Alterações salvas." : "Funcionário adicionado.";
   });
+  const loginButton = $("login").querySelector("button");
+  loginButton.disabled = true;
   run(async () => {
     try {
       user = await api("me", undefined, (profile) =>
@@ -113,7 +115,7 @@ if ($("login")) {
     window.dispatchEvent(new Event("sisgece:staff-ready"));
     if (location.hash === "#notificacoes") $("ver-notificacoes").click();
     await list();
-  });
+  }).finally(() => { loginButton.disabled = false; });
 }
 let listPage = 1;
 let lastOpened;

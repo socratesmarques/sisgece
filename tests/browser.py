@@ -398,7 +398,6 @@ with sync_playwright() as pw:
             staff.evaluate('window.releaseDetails()')
             expect(detail.get_by_role("button", name="aprovar", exact=True)).to_be_visible()
             if expected == "REPROVADA":
-                with staff.expect_response("**/api/indicadores?*"):
                 detail.get_by_role("button", name=action, exact=True).click()
                 expect(staff.locator("#aviso")).to_have_text("Campo inválido: mensagem")
                 expect(detail.get_by_role("button", name="aprovar", exact=True)).to_be_visible()
@@ -406,7 +405,8 @@ with sync_playwright() as pw:
             detail.locator("[name=nota]").fill("NOTA INTERNA RESERVADA")
             if action == "aprovar":
                 staff.route(search_url, unavailable_search)
-            detail.get_by_role("button", name=action, exact=True).click()
+            with staff.expect_response(lambda r: "/api/indicadores?" in r.url):
+                detail.get_by_role("button", name=action, exact=True).click()
             if action == "aprovar":
                 expect(staff.locator("#aviso")).to_have_text(
                     "Ação registrada, mas o painel não foi atualizado por completo. "
