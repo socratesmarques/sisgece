@@ -129,11 +129,16 @@
   async function update() {
     if (!user || busy || loading) return;
     loading = true;
+    const controls = section.querySelectorAll("button:enabled");
+    controls.forEach(button => button.disabled = true);
     try { await refresh(); }
     catch (error) {
       if (error.status === 401) { count.hidden = true; list.replaceChildren(); rendered = ""; }
       report(error.message);
-    } finally { loading = false; }
+    } finally {
+      loading = false;
+      controls.forEach(button => button.disabled = false);
+    }
   }
   window.addEventListener("sisgece:staff-ready", async () => {
     try {

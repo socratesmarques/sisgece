@@ -50,7 +50,9 @@ window.addEventListener("sisgece:staff-ready", () => {
     form.elements.q.focus();
   }
   const minutes = value => value == null ? "sem registros" : value.toLocaleString("pt-BR") + " min";
+  let revision = 0;
   async function load() {
+    const current = ++revision;
     period.disabled = refresh.disabled = true;
     exportLink.hidden = true;
     metrics.replaceChildren();
@@ -58,6 +60,7 @@ window.addEventListener("sisgece:staff-ready", () => {
     try {
       const url = "indicadores?dias=" + period.value;
       const data = await api(url);
+      if (current !== revision) return;
       for (const [key, title] of Object.entries(labels)) {
         const item = node(metrics, "button");
         node(item, "strong", data[key].toLocaleString("pt-BR"));
@@ -70,11 +73,12 @@ window.addEventListener("sisgece:staff-ready", () => {
       exportLink.href = "/api/" + url + "&formato=csv";
       exportLink.hidden = false;
     } catch (error) {
-      note.textContent = error.message;
+      if (current === revision) note.textContent = error.message;
     } finally {
-      period.disabled = refresh.disabled = false;
+      if (current === revision) period.disabled = refresh.disabled = false;
     }
   }
+  window.addEventListener("sisgece:changed", load);
   period.onchange = refresh.onclick = load;
   load();
 });

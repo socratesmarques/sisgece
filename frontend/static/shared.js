@@ -40,6 +40,10 @@ async function api(path, body, validate) {
   }
   if (response.status >= 500) throw Error(unavailable);
   const data = await response.json().catch(() => null);
+  if (response.status === 401 && user) {
+    $("painel").hidden = true;
+    location.reload();
+  }
   if (!response.ok) {
     const message = typeof data?.erro === "string" && data.erro.trim()
       ? data.erro : "Não foi possível concluir a operação.";

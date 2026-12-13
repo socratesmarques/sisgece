@@ -15,7 +15,11 @@ if ($("pedido")) {
       !value || valid ? "" : "Informe o telefone completo com DDD.",
     );
   });
-  form.addEventListener("reset", () => form.telefone.setCustomValidity(""));
+  form.onreset = () => {
+    form.telefone.setCustomValidity("");
+    review.hidden = true;
+    review.querySelector("p").textContent = "";
+  };
   const review = $("revisao");
   form.addEventListener("input", () => {
     const { tipo, aluno, data, hora, telefone } = fields(form);
@@ -27,15 +31,16 @@ if ($("pedido")) {
   let attempt;
   bind("pedido", async (body) => {
     const permission = form.elements.whatsapp_consent;
-    body.whatsapp_consent = false;
-    if (permission) {
-      body.whatsapp_consent = permission.checked;
-      if (permission.checked) body.whatsapp_consent_version = permission.dataset.version;
-    }
-    // Reuse the key only when retrying the same submission after an uncertain response.
+    body.whatsapp_consent = !!permission?.checked;
+    if (permission?.checked) body.whatsapp_consent_version = permission.dataset.version;
     const snapshot = JSON.stringify(body);
     if (attempt?.snapshot !== snapshot) {
-      attempt = {snapshot, key: crypto.randomUUID()};
+      const bytes = crypto.getRandomValues(new Uint8Array(16));
+      bytes[6] = (bytes[6] & 15) | 64;
+      bytes[8] = (bytes[8] & 63) | 128;
+      const key = Array.from(bytes, (b,i) =>
+        ([4,6,8,10].includes(i) ? "-" : "") + b.toString(16).padStart(2,"0")).join("");
+      attempt = {snapshot, key};
     }
     body.idempotencia = attempt.key;
     const submit = $("enviar-pedido");
@@ -50,7 +55,6 @@ if ($("pedido")) {
       const result = await api("solicitar", body, (data) => confirmsWrite(data)
         && typeof data.protocolo === "string" && typeof data.consulta === "string");
       attempt = null;
-      review.hidden = true;
       const receipt = $("recibo");
       node(receipt, "h3", "Solicitação enviada com sucesso!");
       node(receipt, "p", "O pedido será analisado pela coordenação. Aguarde a autorização.");
@@ -71,7 +75,7 @@ if ($("pedido")) {
       close.type = "button";
       close.className = "secondary";
       close.onclick = () => {
-        receipt.replaceChildren();
+        clearReceipt();
         form.elements.origem.focus();
       };
       status.textContent = "";
@@ -105,14 +109,18 @@ bind("consulta-pedido", async ({consulta}) => {
       "recepção confirmada": "Aguardando portaria"
     }[etapa] || etapa;
     output.textContent = [tipo, decision, status === "APROVADA" && stage].filter(Boolean).join(" · ");
-    $("consulta-pedido").reset();
   } catch (error) {
     output.textContent = error.message;
   }
+  $("consulta-pedido").reset();
   output.focus();
 });
 window.addEventListener("pagehide", () => {
+  $("pedido").reset();
+  clearReceipt();
+});
+function clearReceipt() {
   $("recibo").replaceChildren();
   $("andamento").textContent = "";
   $("consulta-pedido").reset();
-});
+}

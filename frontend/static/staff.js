@@ -215,6 +215,7 @@ function confirmDeletion(item, line, page) {
         cancel.disabled = confirm.disabled = false;
         confirm.textContent = "Confirmar exclusão";
       }
+      window.dispatchEvent(new Event("sisgece:changed"));
       dialog.close();
       line.remove();
       const details = $("detalhe");
@@ -298,6 +299,7 @@ async function detail(id, page = 1) {
   }
   const send = async (acao, extra = {}) => {
     await api("pedidos/" + id, { acao, ...extra }, confirmsWrite);
+    window.dispatchEvent(new Event("sisgece:changed"));
     const updates = await Promise.allSettled([list(listPage), detail(id)]);
     if (updates.some((result) => result.status === "rejected"))
       throw Error("Ação registrada, mas o painel não foi atualizado por completo. Busque a solicitação novamente.");

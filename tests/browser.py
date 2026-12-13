@@ -115,6 +115,7 @@ with sync_playwright() as pw:
     browser = pw.chromium.launch(channel=os.getenv("BROWSER_CHANNEL") or None, executable_path=os.getenv("BROWSER_EXECUTABLE") or None)
     for width, role in [(1280, "Aluno"), (390, "Responsável")]:
         page = browser.new_page(viewport={"width": width, "height": 844})
+        page.add_init_script("Object.defineProperty(crypto, 'randomUUID', {value: undefined})")
         page.goto(url)
         check_mascot(page)
         check_footer(page)
@@ -153,6 +154,7 @@ with sync_playwright() as pw:
         expect(receipt).to_contain_text("Solicitação enviada com sucesso!")
         expect(page.locator("#copiar")).to_have_count(0)
         expect(page.locator("#whatsapp-status")).to_have_count(0)
+        expect(page.locator("#revisao p")).to_be_empty()
         expect(form.locator("[name=telefone]")).to_have_value("")
         expect(form.locator("[name=cpf]")).to_have_value("")
         expect(form.locator("[name=parentesco]")).to_have_value("")
@@ -396,6 +398,7 @@ with sync_playwright() as pw:
             staff.evaluate('window.releaseDetails()')
             expect(detail.get_by_role("button", name="aprovar", exact=True)).to_be_visible()
             if expected == "REPROVADA":
+                with staff.expect_response("**/api/indicadores?*"):
                 detail.get_by_role("button", name=action, exact=True).click()
                 expect(staff.locator("#aviso")).to_have_text("Campo inválido: mensagem")
                 expect(detail.get_by_role("button", name="aprovar", exact=True)).to_be_visible()
@@ -517,6 +520,10 @@ with sync_playwright() as pw:
             expect(staff.locator("#ver-equipe")).to_have_attribute("aria-pressed", "true")
             staff.evaluate("window.releaseHistoryNavigationTest()")
             expect(staff.locator("#admin")).to_be_visible()
+        staff.context.clear_cookies()
+        staff.evaluate("window.dispatchEvent(new Event('sisgece:push-open'))")
+        expect(staff.locator("#entrada")).to_be_visible(timeout=20000)
+        expect(staff.locator("#painel")).to_be_hidden()
         staff.close()
     for width in (390, 768, 1024, 1440):
         page = new_page(viewport={"width": width, "height": 900})
