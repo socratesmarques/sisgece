@@ -15,7 +15,7 @@ import psycopg
 from flask import Flask, Response, abort, g, jsonify, render_template, request
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
-from backend import push
+from backend import push, reports
 from backend.notifications.webhooks import register as register_webhook
 from backend.notifications.outbox import enqueue
 from backend.notifications.message_editor import register as register_message_editor
@@ -32,7 +32,7 @@ STATIC_ASSET_VERSIONS = {
     name: hashlib.sha256((ROOT / "frontend/static" / name).read_bytes()).hexdigest()[:12]
     for name in (
         "main.css", "shared.js", "public.js", "staff.js", "mascote.css", "mascote.js",
-        "img/sisgece.svg", "img/sisgece-icone.svg", "push.js",
+        "img/sisgece.svg", "img/sisgece-icone.svg", "push.js", "reports.js", "reports.css",
     )
 }
 app = Flask(
@@ -466,6 +466,9 @@ def requests_list():
     if start and end and start > end:
         abort(400, "A data final deve ser igual ou posterior à data inicial.")
     order = "ASC" if request.args.get("ordem") == "antigos" else "DESC"
+    if restricted() and (request.args.get("indicador") or request.args.get("dias")):
+        abort(403)
+    report_filter, report_args = reports.list_filter()
     return listing(
         """SELECT id,tipo,protocolo,declarado->>'aluno' AS aluno,status,etapa,
             data_solicitada::text, horario_solicitado::text
@@ -486,10 +489,10 @@ def requests_list():
           lower(tipo) IN ('saida','saída')
           OR (%s='recepção' AND lower(tipo)='entrada'
               AND etapa IN ('aguardando recepção','entrada concluída'))
-        ))) ORDER BY id """ + order,
+        )))""" + report_filter + " ORDER BY id " + order,
         (term, term, term, status, status, stage, stage, movement, movement,
          start, start, end, end, request.args.get("fila") != "1", role,
-         not restricted(), role),
+         not restricted(), role, *report_args),
     )
 
 
@@ -768,3 +771,4 @@ register_message_editor(app, db, staff, event)
 
 
 push.register(app, db, staff, limit, event)
+reports.register(app, query, staff)

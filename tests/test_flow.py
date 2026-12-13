@@ -235,6 +235,27 @@ class Flow(unittest.TestCase):
         self.assertEqual(self.post(client, f"pedidos/{sid}/excluir", {}).status_code, 200)
         self.assertEqual(self.post(client, "acompanhar", {"consulta": key}).status_code, 404)
 
+    def test_reports_restricted_cohort(self):
+        public = app.test_client()
+        url = "/api/indicadores?dias=7"
+        self.assertEqual(public.get(url).status_code, 401)
+        for index, role in enumerate(ROLES):
+            client = app.test_client()
+            self.post(client, "login", {"usuario": f"user{index}", "senha": self.password})
+            report = client.get(url)
+            csv = client.get(url + "&formato=csv")
+            if role in ("recepção", "portaria"):
+                self.assertEqual((report.status_code, csv.status_code), (403, 403))
+                continue
+            self.assertEqual(report.status_code, 200)
+            self.assertEqual(csv.mimetype, "text/csv")
+            self.assertNotIn(b"aluno", csv.data)
+            for field in ("recebidas", "pendentes", "aprovadas", "reprovadas", "concluidas"):
+                items = client.get("/api/pedidos?dias=7&indicador=" + field).json["itens"]
+                self.assertEqual(len(items), report.json[field])
+            self.assertEqual(client.get("/api/indicadores?dias=x").status_code, 400)
+            self.assertEqual(client.get("/api/pedidos?indicador=x").status_code, 400)
+
     def test_workflow(self):
         public = app.test_client()
         self.assertEqual(public.get("/api/pedidos").status_code, 401)

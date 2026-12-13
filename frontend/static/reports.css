@@ -1,0 +1,32 @@
+#gestao:not(:empty) {
+  margin-block: 1rem 2rem;
+  border-bottom: 1px solid #cedbd4;
+}
+#gestao .report-heading {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .75rem;
+  align-items: end;
+}
+#gestao .report-heading h2 { margin: 0 auto 0 0; }
+#gestao .report-heading a { color: var(--green); padding-block: .6rem; }
+#gestao .report-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(115px,100%),1fr));
+  gap: .4rem;
+  margin-top: 1rem;
+}
+#gestao .report-metrics button {
+  background: transparent;
+  color: var(--green);
+  display: block;
+  text-align: left;
+  padding: .55rem;
+  border-radius: 0;
+  border-top: 2px solid currentColor;
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+#gestao .report-metrics button:hover { background: #e7f4ed; }
+#gestao strong { display: block; font-size: 1.55rem; font-variant-numeric: tabular-nums; }
+#gestao p { font-size: .9rem; }
