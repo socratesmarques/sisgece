@@ -27,6 +27,7 @@ if ($("pedido")) {
   let attempt;
   bind("pedido", async (body) => {
     const permission = form.elements.whatsapp_consent;
+    body.whatsapp_consent = false;
     if (permission) {
       body.whatsapp_consent = permission.checked;
       if (permission.checked) body.whatsapp_consent_version = permission.dataset.version;
