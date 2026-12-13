@@ -13,7 +13,16 @@ if ($("login")) {
       } catch {}
       location.reload();
     });
-  bind("filtro", () => list());
+  bind("filtro", async () => {
+    await list();
+    $("detalhe").hidden = true;
+  });
+  $("filtro").onreset = () => {
+    queueMicrotask(() => run(async () => {
+      await list();
+      $("detalhe").hidden = true;
+    }));
+  };
   const announcement = $("push-announcement");
   if (announcement) announcement.addEventListener("submit", async event => {
     event.preventDefault();
@@ -106,6 +115,11 @@ if ($("login")) {
     await list();
   });
 }
+let listPage = 1;
+let lastOpened;
+function localDate(date) {
+  return date ? date.split("-").reverse().join("/") : "";
+}
 async function list(page = 1) {
   const p = new URLSearchParams(fields($("filtro")));
   p.set("pagina", page);
@@ -124,6 +138,11 @@ async function list(page = 1) {
     el.removeAttribute("aria-busy");
     for (const control of controls) control.disabled = false;
   }
+  if (page > 1 && !r.itens.length) return list(page - 1);
+  listPage = page;
+  $("resumo-lista").textContent = r.itens.length
+    ? "Página " + page + " · " + r.itens.length + (r.itens.length === 1 ? " registro" : " registros")
+    : "Experimente ajustar os filtros.";
   el.replaceChildren();
   if (!r.itens.length) node(el, "p", "Nenhuma solicitação encontrada.");
   const canDelete = ["coordenação", "superusuário"].includes(user.perfil);
@@ -133,6 +152,9 @@ async function list(page = 1) {
     const name = node(line, "div");
     node(name, "strong", item.aluno);
     node(name, "small", item.tipo + " · " + item.protocolo);
+    if (item.data_solicitada) {
+      node(name, "small", [localDate(item.data_solicitada), item.horario_solicitado?.slice(0,5)].filter(Boolean).join(" · "));
+    }
     const status = node(
       line,
       "span",
@@ -144,7 +166,9 @@ async function list(page = 1) {
     status.dataset.status = item.status;
     const actions = node(line, "div");
     actions.className = "record-actions";
-    button(actions, "Abrir detalhes", () => detail(item.id));
+    const open = button(actions, "Abrir detalhes", () => detail(item.id));
+    open.dataset.sid = item.id;
+    open.setAttribute("aria-controls", "detalhe");
     if (canDelete) {
       const remove = node(actions, "button");
       remove.type = "button";
@@ -218,6 +242,13 @@ async function detail(id, page = 1) {
   const r = await api("pedidos/" + id + "?pagina=" + page, undefined, (data) =>
     typeof data.tipo === "string" && typeof data.status === "string" &&
     isRecord(data.confirmacoes) && Array.isArray(data.historico?.itens));
+  lastOpened = id;
+  const back = button(el, "Voltar à lista", () => {
+    el.hidden = true;
+    const previous = $("lista").querySelector('button[data-sid="' + lastOpened + '"]');
+    (previous || $("filtro").elements.q).focus();
+  });
+  back.className = "secondary";
   node(el, "h2", "Solicitação " + r.protocolo);
   const labels = {
     aluno: "Estudante",
@@ -233,7 +264,7 @@ async function detail(id, page = 1) {
   for (const [k, v] of Object.entries({
     ...r.declarado,
     tipo: r.tipo,
-    data: r.data_solicitada,
+    data: localDate(r.data_solicitada),
     horário: r.horario_solicitado,
     justificativa: r.justificativa,
     situação: r.status,
@@ -267,7 +298,7 @@ async function detail(id, page = 1) {
   }
   const send = async (acao, extra = {}) => {
     await api("pedidos/" + id, { acao, ...extra }, confirmsWrite);
-    const updates = await Promise.allSettled([list(), detail(id)]);
+    const updates = await Promise.allSettled([list(listPage), detail(id)]);
     if (updates.some((result) => result.status === "rejected"))
       throw Error("Ação registrada, mas o painel não foi atualizado por completo. Busque a solicitação novamente.");
     $("aviso").textContent = "Ação registrada.";
@@ -351,23 +382,26 @@ async function detail(id, page = 1) {
         const records = await api("pedidos/" + id + "/notificacoes");
         if (!records.itens.length) node(content, "p", "Nenhum envio registrado.");
         for (const record of records.itens) {
-          node(content, "p", record.template_tipo + " · " + record.estado +
+          node(content, "p", record.template_tipo + " · " + (record.descricao || record.estado) +
             " · tentativas: " + record.tentativas + (record.resultado ? " · " + record.resultado : ""));
         }
       } catch (_) { node(content, "p", "Não foi possível consultar os envios."); }
     };
   }
   node(el, "h3", "Histórico · horário de Fortaleza");
-  for (const e of r.historico.itens)
-    node(
-      el,
-      "article",
-      [e.quando, e.acao, e.autor, e.nota].filter(Boolean).join(" · "),
-    );
+  const timeline = node(el, "ol");
+  timeline.className = "timeline";
+  for (const e of r.historico.itens) {
+    const event = node(timeline, "li");
+    node(event, "strong", e.acao);
+    node(event, "small", [e.quando, e.autor].filter(Boolean).join(" · "));
+    if (e.nota) node(event, "p", e.nota);
+  }
   pager(el, page, r.historico.mais, (p) => detail(id, p));
   el.dataset.requestId = id;
   el.hidden = false;
-  el.scrollIntoView();
+  el.focus({preventScroll: true});
+  el.scrollIntoView({block: "nearest"});
 }
 function roleHelp() {
   const descriptions = {

@@ -1,4 +1,5 @@
 :root {
+  --radius: .55rem;
   --ink: #102f2d;
   --green: #0d5c4b;
   --mint: #bff1ce;
@@ -123,7 +124,7 @@ main {
 .workspace {
   background: var(--hero-surface);
   color: white;
-  border-radius: 1.5rem;
+  border-radius: var(--radius);
 }
 .hero {
   display: grid;
@@ -154,7 +155,7 @@ h3 {
   letter-spacing: -0.044em;
 }
 .intro h1 {
-  font-size: clamp(3.3rem, 6.1vw, 5.5rem);
+  font-size: clamp(2.25rem, 5.6vw, 4.9rem);
   line-height: 0.95;
 }
 .intro h1 span {
@@ -210,7 +211,7 @@ section,
   background: white;
   border: 1px solid var(--line);
   padding: clamp(1.35rem, 2.4vw, 2.2rem);
-  border-radius: 1.1rem;
+  border-radius: var(--radius);
   scroll-margin: 1rem;
 }
 h2 {
@@ -812,7 +813,7 @@ footer b {
 .ifce-identity {
   margin: 0;
   padding: clamp(1.5rem, 3vw, 2.2rem);
-  border-radius: 1.1rem;
+  border-radius: var(--radius);
   background: #fff;
   color: var(--green);
   display: grid;
@@ -820,7 +821,7 @@ footer b {
   align-content: center;
   gap: 0.8rem;
   min-width: 0;
-  box-shadow: 0 18px 32px #0927223a;
+  border-radius: var(--radius);
 }
 .ifce-identity img {
   display: block;
@@ -939,3 +940,117 @@ footer b {
 .push-list li { padding: .85rem .25rem; border-bottom: 1px solid currentColor; }
 .push-list li small { display: block; opacity: .8; margin-top: .35rem; }
 .push-list li[data-unread="true"] { font-weight: 600; }
+
+/* Serviços do campus */
+.service-links, .filter-actions, label.check {
+  display: flex;
+  align-items: center;
+  gap: .8rem;
+  flex-wrap: wrap;
+}
+.service-links a + a {
+  color: white;
+  padding-block: .7rem;
+  text-underline-offset: .3rem;
+  font-weight: 600;
+}
+.service-guide, #consulta-pedido { display: grid; grid-template-columns: minmax(0,1fr); gap: 1rem; }
+#acompanhar h2 { font-size: 1.45rem; }
+#solicitar, #acompanhar { border-top: 4px solid var(--green); }
+#pedido .form-title { color: var(--green); font-size: 1.12rem; }
+#revisao, #chave-consulta {
+  grid-column: 1/-1;
+  padding: 1rem;
+  overflow-wrap: anywhere;
+  background: var(--page-surface);
+}
+#chave-consulta {
+  display: block;
+  margin-block: .6rem;
+  background: white;
+  user-select: all;
+}
+#recibo > * { margin: .4rem .4rem .4rem 0; }
+#recibo strong { display: block; }
+#revisao p { margin-top: .6rem; }
+#revisao small, .timeline small { color: var(--muted); }
+button.secondary { background: #e7efeb; color: var(--green); }
+button.secondary:hover, .areas button:hover { background: #d8e8df; color: var(--ink); }
+label.check { min-height: 2.75rem; cursor: pointer; }
+.whatsapp-notice label { flex-wrap: nowrap; }
+label.check input { flex: none; }
+input:user-invalid, textarea:user-invalid { border-color: #a52323; }
+label, fieldset, .service-guide, #painel section, .facts > div { min-width: 0; }
+@media (min-width: 960px) {
+  .services { grid-template-columns: minmax(0,1fr) minmax(19rem,32%); }
+}
+@media (max-width: 760px) {
+  .ifce-identity {
+    display: flex;
+    gap: 1rem;
+    background: none;
+    margin: 0;
+    padding: 0;
+    color: white;
+  }
+  .ifce-identity img { max-width: 4rem; padding: .4rem; background: white; border-radius: .25rem; }
+  .ifce-identity figcaption { text-align: left; }
+}
+
+/* Atendimento */
+#painel .workspace { border-radius: var(--radius) var(--radius) 0 0; }
+#painel .areas { margin-top: 0; padding-inline: .6rem; background: white; }
+#painel .areas button { padding: .75rem; }
+#mais-filtros { grid-column: 1/-1; }
+#mais-filtros summary { color: var(--green); font-weight: 600; cursor: pointer; padding-block: .55rem; }
+#mais-filtros div {
+  display: grid;
+  grid-template-columns: repeat(auto-fit,minmax(min(13rem,100%),1fr));
+  gap: 1rem;
+  padding-block: .5rem;
+}
+#filtro .filter-actions { grid-column: 1/-1; }
+#resumo-lista { font-size: .88rem; margin: 0 0 .4rem; }
+#lista .record { font-variant-numeric: tabular-nums; }
+#lista .record:hover { background: #f6faf7; }
+#lista .record strong { font-size: 1.05rem; }
+#lista .badge { white-space: normal; overflow-wrap: anywhere; }
+#detalhe h2, #perfil { overflow-wrap: anywhere; }
+#detalhe h2 { font-size: 1.35rem; margin-block: .75rem; }
+.timeline { padding: 0; margin: 1rem; list-style: none; }
+.timeline li { padding: 0 0 1.25rem 1.25rem; border-left: 2px solid var(--line); overflow-wrap: anywhere; }
+.timeline li::before {
+  content: "";
+  display: inline-block;
+  margin: 0 .8rem 0 -1.66rem;
+  width: .75rem;
+  height: .75rem;
+  background: var(--green);
+  border-radius: 50%;
+}
+.timeline small { display: block; }
+.timeline p { white-space: pre-line; }
+@media (min-width: 820px) {
+  #filtro { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  #filtro .check, #filtro .filter-actions { grid-column: span 2; }
+  #filtro .filter-actions { justify-content: flex-end; }
+}
+@media (min-width: 1150px) {
+  #area-pedidos:has(#detalhe:not([hidden])) {
+    display: grid;
+    grid-template-columns: minmax(0,1.2fr) minmax(0,1fr);
+    column-gap: 1rem;
+    align-items: start;
+  }
+  #gestao { grid-column: 1/-1; }
+  #area-pedidos:has(#detalhe:not([hidden])) #filtro { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  #area-pedidos:has(#detalhe:not([hidden])) .record { grid-template-columns: minmax(0,1fr) auto; }
+  #area-pedidos:has(#detalhe:not([hidden])) .record-actions { grid-column: 1/-1; }
+  #detalhe { max-height: 85vh; overflow: auto; position: sticky; top: 3rem; }
+}
+@media (max-width: 760px) {
+  #painel .areas { justify-content: start; gap: 0; }
+  #painel .areas button { padding: .6rem; font-size: .88rem; }
+  .record-actions { grid-column: 1/-1; }
+  #painel .record { grid-template-columns: minmax(0,1fr); }
+}
